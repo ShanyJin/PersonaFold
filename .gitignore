@@ -1,0 +1,23 @@
+# Only track the public project. Keep all imported and generated dossiers outside.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/demo.py
+!/skills/
+!/tests/
+!/examples/
+!/docs/
+!/.github/
+**/__pycache__/
+*.py[cod]
+.env*
+*.zip
+**/private/
+**/batches/
+**/sources.json
+**/review-*.md
+**/AGENTS.md
+**/persona/
+**/relationship/

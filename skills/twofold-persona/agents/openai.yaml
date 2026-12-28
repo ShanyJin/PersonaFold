@@ -1,0 +1,4 @@
+interface:
+  display_name: "双层分身 · Twofold Persona"
+  short_description: "从获准使用的聊天和个人材料整理人物底色、特定关系与可核对的模拟档案"
+  default_prompt: "使用 $twofold-persona 将我指定的聊天整理成双层分身，区分本人和对方，生活推演默认关闭。"
