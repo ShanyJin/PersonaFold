@@ -11,11 +11,11 @@
 
 ## GitHub About
 
-Turn chat history into portable AI personas with relationship-specific memory, source-linked Markdown profiles, and optional local LLM support.
+Build portable AI personas from chat history. Preserve how someone acts across settings, how they relate to you, and the moments they surprise you.
 
 ## 中文简介
 
-把双人聊天记录整理成可迁移的 AI 分身。分别保存人物底色与特定关系，每条观察都能查回出处，支持本地模型和中英文档案。
+把双人聊天整理成可迁移的 AI 分身。既记录一个人在不同场合的样子，也保留他与你相处的习惯，以及他偶尔让你意外的那一面。
 
 ## Topics
 

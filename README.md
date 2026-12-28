@@ -1,10 +1,31 @@
 # PersonaFold
 
-**Build relationship-aware AI personas from chat history.** PersonaFold turns a two-person conversation and optional notes into a portable Markdown profile. Each observation points back to a source, so you can check what the model learned before you use it.
+**English** · [简体中文](README.zh-CN.md)　|　[Design](docs/design.en.md) · [Run the demo](#run-the-demo) · [Use the Skill](#use-the-skill) · [Local models](#run-with-a-local-model)
 
-**English** · [简体中文](README.zh-CN.md)　|　[Run the demo](#run-the-demo) · [Use the Skill](#use-the-skill) · [Local models](#run-with-a-local-model) · [MIT license](LICENSE)
+**Give an AI ten years of messages between you and one person. Has it learned what they're like, or what they're like with you?**
 
-`Python 3.10+` · `Standard library` · `Agent Skill` · `English & Chinese`
+Imagine someone who lights up a room full of friends and usually sends their partner just a few words. If you're trying to recreate how they talk to their partner, should you keep what you know about their warmth with friends?
+
+PersonaFold keeps **the warmth and the circumstances in which it appears**. Calling the person cold erases a side of them. Giving their partner the same exuberant welcome they give their friends erases something about the relationship.
+
+PersonaFold is an open-source Agent Skill for building AI personas from two-person chat history and optional notes. Two layers of portable Markdown describe **the person across settings** and **the way these two people relate**. The current exchange gives the model a reason to draw on one side of the person or another.
+
+`Python 3.10+` · `Standard library` · `English & Chinese` · [MIT license](LICENSE)
+
+## What makes PersonaFold different
+
+### 1. Keep the person and the relationship in view at the same time
+
+We model one side of a two-way relationship. In our example, the AI speaks as Lan in a conversation with her partner, Kai. Both speakers matter, for different reasons. When Kai asks, “Are you avoiding me?”, we learn what Kai is wondering. The question alone tells us very little about Lan's motives.
+
+| Layer | What we want to learn | What we know about Lan |
+| --- | --- | --- |
+| Person · `persona/` | What matters to this person? What choices have they made? How do they act in different settings? | Lan loves bird guides and once indexed them for a library. She often introduces newcomers to birds at her nature club. |
+| Relationship · `relationship/` | How does this person respond to this particular contact? What have they shared, agreed to, or changed their minds about? | Lan gives Kai brief confirmations. When Kai finds the book she's been looking for, she asks several questions in a row. |
+
+Each layer has its own history. Indexing books belongs to Lan's past. Moving a Sunday meeting from three to four belongs to Lan and Kai. With permission, the first detail can travel to a different relationship. The second stays with this pair.
+
+### 2. Leave room for the exception
 
 > **Kai**　Done for the day?
 >
@@ -14,22 +35,34 @@
 >
 > **Lan**　Wait, really?! The blue cover? Send me a picture!
 
-A profile that says “Lan always gives short answers” gets the second exchange wrong. A profile that says “Lan is outgoing” misses the first. PersonaFold keeps both exchanges, the relationship in which they happened, and the context that made one reply different.
+Turn the first exchange into a rule like “Always answer in five words or fewer,” and the profile forbids the very reply that may feel most like Lan.
 
-The conversation is [fictional](examples/en/chat.txt). You can inspect the [background notes](examples/en/background.md) and [extraction](examples/en/analysis.json) that produce the demo.
+**Describe habits. Enforce boundaries.** “Lan usually keeps routine confirmations short” leaves room for an excited reply. “Never invent a shared memory” holds in every situation.
 
-## What makes PersonaFold different
+There is no personality switch, mood score, or one-in-ten chance of warmth. The model sees both layers together. The third input is what just happened in the conversation. **Sometimes the reason a person suddenly sounds different is the message you just sent.**
 
-The design combines four choices. Each addresses a specific way a persona can become less faithful to its source.
+The [fictional example](examples/en/chat.txt) makes an important distinction. The [background notes](examples/en/background.md) tell us how Lan talks to newcomers. [Her own replies to Kai](examples/en/analysis.json) show that excitement can surface in this relationship too. Without the second piece of evidence, that reaction would be a possibility, not an established pattern between them.
 
-| What can go wrong | How PersonaFold handles it |
-| --- | --- |
-| A habit with one person becomes a universal trait | **Two layers.** Personal history and behavior across settings live in `persona/`. The current pair's language, shared plans and examples live in `relationship/`. |
-| The model writes a more convincing quote than the one it saw | **Select by ID.** The model selects a reply ID. Python restores both sides of the exchange from normalized, partially masked records. |
-| A guess about someone's motives becomes biography | **A separate review queue.** Claims carry source IDs. Observations marked `review` stay outside the runtime profile. A human can check the evidence before use. |
-| A simulated afternoon becomes part of a real person's past | **One explicit switch.** The bundled runtime can allow fictional daily details for a session. It never turns generated dialogue into profile updates. |
+### 3. Separate the freedom to respond from permission to invent a life
 
-These are engineering decisions you can inspect and test. The project makes no claim to reconstruct consciousness, recover someone's private thoughts, or achieve a measured percentage of human likeness.
+Lan can always say “Send me a picture!” If she adds “I was in that shop looking for it this morning,” she has made a claim about something outside this conversation.
+
+- **Life simulation off, by default.** Lan can say something new, surprise Kai with her enthusiasm, or reason through a hypothetical choice. Without evidence, her morning remains unknown.
+- **Life simulation on.** Lan may improvise an ordinary detail about her own day. It lasts only within this simulation. It cannot establish what the real person did or become an automatic update to the archive.
+
+The same profile supports both uses. The maintainer controls the permission. The model chooses how to respond in the moment. Neither mode needs a system that schedules emotional changes.
+
+### 4. Let the profile travel across models
+
+**One entry point, two core directories.** `AGENTS.md` sets boundaries and reading order. `persona/` and `relationship/` hold editable records. Optional media lives separately. A new model can start with the same evidence.
+
+- **Enough context for the first reply.** The default prompt includes personal background, the relationship, dialogue samples and shared memory. A sample proposing three o'clock travels with the later confirmation of four.
+- **More detail when needed.** A file-aware assistant can read cross-context behavior and personal history on demand. On a text-only host, `prompt --full` includes all six pages. Test each model separately. A portable profile cannot guarantee identical behavior.
+- **An evidence trail.** The model proposes observations and selects reply IDs. Python retrieves both sides from normalized, partially masked records. Items marked `review` stay out of chat. The runtime never uses its own replies to extend the real person's biography.
+
+Read [the design rationale and controlled conversation tests](docs/design.en.md) to explore what changes when you vary only the contact or the situation.
+
+These are engineering choices. A transcript cannot establish a person's entire inner life, and simulating a day provides no evidence of consciousness.
 
 ## Run the demo
 
@@ -178,6 +211,6 @@ The bundled session checks the active entry and loaded pages before and after ge
 - For long transcripts, review cross-batch contradictions. The local path caches validated batches and removes identical observations at rendering time. It cannot reliably resolve every paraphrase, omission or change of plan.
 - Use synthetic examples in contributions. Run `python -B -m unittest discover -s tests -v`. The tests exercise import, attribution, review separation, mode isolation and a loopback model stub. They do not measure fidelity to a real person.
 
-[Developer guide](docs/integration.en.md) · [Chinese design notes](docs/design.md) · [Skill instructions](skills/personafold/SKILL.md)
+[Developer guide](docs/integration.en.md) · [Design notes](docs/design.en.md) · [Skill instructions](skills/personafold/SKILL.md)
 
 The [MIT license](LICENSE) covers the project code and documentation. Permission to use someone's conversations, images, or voice is separate.
