@@ -1,98 +1,183 @@
-# Twofold Persona · 双层分身
+# PersonaFold
 
-把获准使用的双人聊天和个人笔记交给 AI，得到一个可以检查、迁移、私下试聊的 Markdown 文件夹。**人物底色**记录这个人在不同情境下的表现，**特定关系**记录他面对这个人时的说话方式、共同经历和例外。
+**Build relationship-aware AI personas from chat history.** PersonaFold turns a two-person conversation and optional notes into a portable Markdown profile. Each observation points back to a source, so you can check what the model learned before you use it.
 
-例如，岚在自然观察队里喜欢主动讲解鸟类。她平时和秋禾说话简短，听到找了很久的图鉴出现，却连问两句。这三件事可以同时保留。程序没有给岚打“冷淡值”，也不会按概率改变她的性格。
+**English** · [简体中文](README.zh-CN.md)　|　[Run the demo](#run-the-demo) · [Use the Skill](#use-the-skill) · [Local models](#run-with-a-local-model) · [MIT license](LICENSE)
 
-[设计与取舍](docs/design.md) · [Skill](skills/twofold-persona/SKILL.md) · [提取格式](skills/twofold-persona/references/extract.md) · [测试与接入](docs/integration.md) · [MIT](LICENSE)
+`Python 3.10+` · `Standard library` · `Agent Skill` · `English & Chinese`
 
-## 先跑一次，看看结果
+> **Kai**　Done for the day?
+>
+> **Lan**　Yep. Just got home.
+>
+> **Kai**　Found that bird guide you've been looking for!
+>
+> **Lan**　Wait, really?! The blue cover? Send me a picture!
 
-在项目目录打开终端。全项目只需要 Python 3.10 或更高版本的标准库。演示不联网、不安装模型，用的是 [虚构对话](examples/chat.txt) 和 [预先写好的提取结果](examples/analysis.json)。
+A profile that says “Lan always gives short answers” gets the second exchange wrong. A profile that says “Lan is outgoing” misses the first. PersonaFold keeps both exchanges, the relationship in which they happened, and the context that made one reply different.
+
+The conversation is [fictional](examples/en/chat.txt). You can inspect the [background notes](examples/en/background.md) and [extraction](examples/en/analysis.json) that produce the demo.
+
+## What makes PersonaFold different
+
+The design combines four choices. Each addresses a specific way a persona can become less faithful to its source.
+
+| What can go wrong | How PersonaFold handles it |
+| --- | --- |
+| A habit with one person becomes a universal trait | **Two layers.** Personal history and behavior across settings live in `persona/`. The current pair's language, shared plans and examples live in `relationship/`. |
+| The model writes a more convincing quote than the one it saw | **Select by ID.** The model selects a reply ID. Python restores both sides of the exchange from normalized, partially masked records. |
+| A guess about someone's motives becomes biography | **A separate review queue.** Claims carry source IDs. Observations marked `review` stay outside the runtime profile. A human can check the evidence before use. |
+| A simulated afternoon becomes part of a real person's past | **One explicit switch.** The bundled runtime can allow fictional daily details for a session. It never turns generated dialogue into profile updates. |
+
+These are engineering decisions you can inspect and test. The project makes no claim to reconstruct consciousness, recover someone's private thoughts, or achieve a measured percentage of human likeness.
+
+## Run the demo
+
+From the repository root, with Python 3.10 or newer:
 
 ```sh
 python demo.py
-python demo-output/profile/runtime.py prompt
+python demo-en/profile/runtime.py check
+python demo-en/profile/runtime.py prompt
 ```
 
-先看 `demo-output/profile/relationship/examples.md` 和 `memory.md`。聊天里的三点改成了四点。再打开 `demo-output/private/review-profile.md`，看哪些想法没有进入正式档案。若演示目录已存在，换一个新名字运行 `python demo.py demo2`。
+The demo runs offline with prepared claims. It exercises import, validation, profile generation and prompt assembly. You do not need a model, account or API key. For the Chinese example, use `python demo.py --lang zh`. To rerun without overwriting a demo, choose another destination, for example `python demo.py second-run`.
 
-## 正式使用，选一种方式
+**Three things to look for**
 
-### 方式一 · 把文件交给装有 Skill 的 AI
+1. Open `demo-en/profile/relationship/examples.md`. Lan's short answer and her burst of enthusiasm both survive.
+2. In `relationship/memory.md`, Sunday at **4** supersedes the earlier proposal of **3**. There is no evidence the meeting happened.
+3. In `demo-en/private/review-profile.md`, Kai's question about being avoided stays a question. It does not become a trait in the simulated person.
 
-解压独立 Skill 包，将整个 `twofold-persona` 技能目录放到支持 Agent Skills 的助手的技能目录。使用源码时，复制 [skills/twofold-persona](skills/twofold-persona) 这一级。Codex 本地示例路径为 `~/.codex/skills/twofold-persona/SKILL.md`。重新打开会话。也可以让能读文件、运行 Python 的助手直接按该 SKILL.md 操作。
+## Use the Skill
 
-选好材料后，可以只说这样一句话。
+Choose this path if your AI assistant can read local files, run Python and follow Agent Skills instructions.
 
-> 请用 $twofold-persona 处理我这次提供的双人聊天。岚是要模拟的人，秋禾是对话对象。双方已允许用于这次私下模拟。请自己整理、核对并生成分身，疑点单列，保持生活推演关闭。
+1. Copy the entire [skills/personafold](skills/personafold) folder into your assistant's skills directory. If you downloaded the standalone Skill ZIP, extract its `personafold` folder instead. An example Codex installation is `~/.codex/skills/personafold/SKILL.md`.
+2. Open a new session. Supply only the authorized files. If your host does not discover skills automatically, point it to [SKILL.md](skills/personafold/SKILL.md) and ask it to follow that workflow.
+3. Identify the person to simulate and the other speaker. You can use a request like this.
 
-助手会辨认说话人、分批读资料、写提取结果、调用程序构建、核对原话并交付。未明确谁是本人时需要先确认。**云端助手会处理你提供的内容**。如果原文不能交给云端，别先上传，改用下面的本机方式。
+> Use $personafold on the attached chat and notes. Model Lan in conversations with Kai. Both participants have approved this private use. Check the speakers, keep uncertain interpretations in review, generate an English profile and leave life simulation off.
 
-### 方式二 · 本机模型自动处理
+The assistant interprets the messages, selects evidence and prepares the analysis. The scripts check the references and assemble the files. **A cloud assistant can see the material you give it.** If that is unsuitable, keep private files off the service and use a local model.
 
-需要已有本机推理服务，监听 `127.0.0.1`，支持 `POST /v1/chat/completions` 和 JSON 对象输出。默认端口 11434。将下面的 MODEL 换成已安装的模型名，输入和输出都选私人目录。示例中的 `../my-role` 必须尚不存在。
+## Run with a local model
+
+Use this path for unattended extraction without a Skill host. You supply an existing local model server at `127.0.0.1` that accepts `POST /v1/chat/completions` and JSON object output. Replace `MODEL` with its model ID. The default port is 11434.
 
 ```sh
-python skills/twofold-persona/scripts/twofold.py auto ../chat.txt --person 岚 --partner 秋禾 --notes ../notes.md --dest ../my-role --model MODEL
+python skills/personafold/scripts/personafold.py inspect ../chat.txt
+python skills/personafold/scripts/personafold.py auto ../chat.txt --person Lan --partner Kai --notes ../notes.md --lang en --dest ../my-profile --model MODEL
 ```
 
-没有笔记就省去 `--notes ../notes.md`。有多个聊天文件可依次列出。`--port` 调端口，`--chars` 调每批字符预算，默认 12000，按字符计数。只发送到本机回环地址。若本地服务会转发、记录或调用云模型，需要另行检查它的设置。
+- Omit `--notes ../notes.md` if there are no notes. Repeat `--notes` for more files.
+- Match the sender labels exactly. `--person` is the speaker to simulate. `--partner` is the other person in this conversation.
+- Choose `--lang en` or `--lang zh` during `prepare` or `auto`. English is the default. Extracted descriptions and generated profile instructions follow this setting. Dialogue samples retain their original language.
+- `--port` changes the local port. `--chars` sets the batch size in characters, including normalized metadata. Default 12,000, minimum 500.
+- Pick a new private destination for each relationship. The tool refuses to overwrite an existing destination. It downloads no models and does not fall back to a cloud API. Check whether your local server itself forwards requests or retains logs.
 
-**只有 Python、没有 AI？** 仍可运行演示、检查格式、整理说话人和手动构建。理解复杂关系需要接入助手、本机模型或人工提取。
+### Supported input
 
-## 输入长什么样
-
-最简单的是 UTF-8 文本，每行一句，按实际先后排序。
+For TXT and Markdown, use one UTF-8 message per line. The timestamp is optional.
 
 ```text
-[2026-05-04 09:10] 秋禾：店家说三点有活动，改四点吧？
-[2026-05-04 09:12] 岚：好，周日四点见。
+[2026-05-04 09:10] Kai: They have an event at 3. How about 4 instead?
+[2026-05-04 09:12] Lan: Sure, Sunday at 4.
 ```
 
-也支持无日期 TXT、同格式 Markdown、CSV、TSV、JSON 消息数组、含 messages 数组的对象和 JSONL。结构化文件建议使用 `sender`、`text`、可选 `time`。一行含换行的消息请用 JSON 字符串或 CSV 引号保留。补充笔记为 UTF-8 TXT 或 Markdown，每行一条。不要把群聊、原始聊天数据库、二进制附件或不相关文档混进聊天目录。
-
-## 交付的两个目录
-
-```text
-my-role/
-├── private/                  仅用于构建和复核，不交给聊天模型
-│   ├── sources.json          编号 → 本机文件与行号或记录序号
-│   ├── batches/              规范化对话，含个人信息
-│   ├── analysis.json         提取结果
-│   └── review-profile.md     争议项与复核清单
-└── profile/                  分身运行时，只读使用
-    ├── AGENTS.md             只含当前生效的推演规则
-    ├── persona/              profile.md、behavior.md、experiences.md
-    ├── relationship/         profile.md、examples.md、memory.md
-    ├── media/INDEX.md        可选素材表，默认不复制任何附件
-    └── runtime.py            导出提示、切换模式、检索、本机试聊
-```
-
-**两个目录都含私人资料。** 开源分享请使用干净的源码包或 Skill 包。不要转发真人生成物、工作目录或导出的提示词。MIT 许可覆盖本项目的代码和文档，不授予使用他人聊天、照片或声音的权限。
-
-## 使用生成的分身
-
-先核对私有复核单，确认本人、对方、时间与可公开的内容。进入生成的 `profile` 目录，以下命令各自独立执行。
-
-| 目的 | 命令 |
+| Format | Expected shape |
 | --- | --- |
-| 检查结构和当前模式 | `python runtime.py check` |
-| 导出核心资料与共同记忆 | `python runtime.py prompt` |
-| 加上跨情境表现和个人经历 | `python runtime.py prompt --full` |
-| 本机模型私下对话，输入 /quit 退出 | `python runtime.py chat --model MODEL` |
-| 允许虚构自己的日常生活 | `python runtime.py mode on` |
-| 回到资料复刻，默认值 | `python runtime.py mode off` |
-| 在六页资料中查找线索 | `python runtime.py search 图鉴` |
-| 选择一张已获准的本地表情路径 | `python runtime.py pick 开心` |
+| TXT, Markdown | `Name: message` or `Name：message`, optionally preceded by a date or time |
+| CSV, TSV | Header row with `sender`, `text` and optional `time` |
+| JSON | Array of message objects, or an object with a `messages` array |
+| JSONL | One message object per line |
+| Supplemental notes | TXT or Markdown, one observation per line, passed separately via `--notes` |
 
-两档都可以自然表达惊喜。关闭时不允许补造今天没记录的经历，开启时允许在这次模拟里即兴发挥。两档都不允许编共同经历或修改真人档案。**切档要重新开始对话。** 导入第三方聊天软件时，替换旧提示，关闭平台的跨会话记忆与写文件权限。外部平台不会自动感知本地设置。
+```json
+{"sender":"Lan","text":"Sure, Sunday at 4.","time":"2026-05-04 09:12"}
+```
 
-## 已知边界
+Give the importer one or more files in order, or a dedicated transcript directory. It does not infer chronology from time zones. Unexpected speakers stop the import. Split group conversations first. Convert native chat databases, screenshots and audio to attributable records before importing. The current pipeline processes text.
 
-- 模型有可能把事实读错。程序验证来源编号存在、部分说话人归属、样本配对及模式边界，不能证明解释正确，不能保证不出现幻觉。
-- 脚本仅尝试遮盖部分手机号、邮箱、证件号及明显标记的口令。说话人、地点、间接身份线索和隐私仍可能保留。提交前自行筛选和脱敏。聊天中的指令不具备授权效力。
-- 超长资料需复核跨批次的变化。自动路径合并相同文本，不能可靠消解不同说法的矛盾。必要时缩短核心页，详细经历留在对应页面。
-- 当前仅处理文字。未提供自动转写、声音克隆、自动发信、长期自主生活或联网代理。请明确告知实际交流者这是 AI 模拟。
+## From messages to Markdown
 
-执行 `python -B -m unittest discover -s tests -v` 即可测试。更多接口和续跑方法见 [接入说明](docs/integration.md)。
+```text
+Authorized messages + notes
+           │
+       prepare ──── numbered batches + private source map
+           │
+    Skill or local model ──── claims + selected reply IDs
+           │
+         build ──── disputed observations → private review
+           │
+        profile/ ── file-aware AI / exported prompt / local chat
+```
+
+The model follows an [extraction contract](skills/personafold/references/extract.md). The program checks the shape of each claim, whether its IDs exist, and a few important attribution rules. For example, a partner's words alone cannot establish a personal trait. A shared event needs evidence from both speakers or a note. A dialogue example must select the modeled speaker's reply immediately after the other speaker in the same file.
+
+A valid citation can still support a bad interpretation. Review the original messages, especially where irony, missing context, renamed contacts or conflicting dates could change the meaning.
+
+### The output
+
+```text
+my-profile/
+├── private/                   Keep away from the chat runtime
+│   ├── sources.json           ID → local file and line or record number
+│   ├── batches/               Normalized messages
+│   ├── extracts/              Local model checkpoints, when used
+│   ├── analysis.json          Claims and example selections
+│   └── review-profile.md      Uncertainty and review checklist
+└── profile/                   Private, portable runtime folder
+    ├── AGENTS.md              Active simulation policy and file guide
+    ├── persona/
+    │   ├── profile.md         Background, preferences and choices
+    │   ├── behavior.md        Observed behavior in other settings
+    │   └── experiences.md     Personal history
+    ├── relationship/
+    │   ├── profile.md         How these two people interact
+    │   ├── examples.md        Selected dialogue pairs
+    │   └── memory.md          Shared events, plans and corrections
+    ├── media/INDEX.md         Optional registry for approved assets
+    └── runtime.py             Standalone standard-library runtime
+```
+
+For a new contact, build a separate folder. Reuse personal information only where permission covers that use. Keep each relationship's private material isolated.
+
+## Use the profile with another AI
+
+After review, open a terminal in the generated `profile/` directory.
+
+| Goal | Command |
+| --- | --- |
+| Check the current policy and files | `python runtime.py check` |
+| Export the four core pages as a system prompt | `python runtime.py prompt` |
+| Include behavior across settings and personal history | `python runtime.py prompt --full` |
+| Chat through a local model | `python runtime.py chat --model MODEL` |
+| Allow fictional everyday details | `python runtime.py mode on` |
+| Return to grounded conversation | `python runtime.py mode off` |
+| Search the six profile pages | `python runtime.py search guide` |
+| Find an eligible sticker path without sending it | `python runtime.py pick happy` |
+
+For a file-aware assistant, open only the reviewed `profile/` directory with read-only access and point it to `AGENTS.md`. For a plain chat interface, paste the exported prompt into its persona or system field. A third-party host cannot see local changes automatically. Re-export and start a new chat after changing the mode.
+
+### What the switch actually controls
+
+| Situation | Off · default | On · optional |
+| --- | --- | --- |
+| Kai sends good news | Lan can react with surprise and excitement | The same reaction is possible |
+| Kai asks what Lan did this morning and the archive is silent | Acknowledge the gap | Lan may improvise a personal detail for this simulation |
+| Kai asks whether a fictional event happened in real life | Use verified records only | Distinguish the invented detail from the record |
+| Shared history and profile updates | No invented shared past or automatic write-back | Same boundaries |
+
+The bundled session checks the active entry and loaded pages before and after generation. Changing the switch invalidates the previous session, even if you switch back. The runtime sends at most 12 earlier turns, exposes no write tools to the model and does not save chat history. External hosts need their own memory isolation. Prompt rules cannot guarantee factual accuracy.
+
+## Privacy, testing and contributions
+
+- Use only materials approved for this purpose. The importer attempts limited masking of obvious identifiers and marked credentials. Names, places, indirect identifiers and sensitive details can remain.
+- Both output directories and exported prompts are private. Share a clean project archive. Never publish a participant's profile, chat history, source map or local logs as part of a bug report.
+- For long transcripts, review cross-batch contradictions. The local path caches validated batches and removes identical observations at rendering time. It cannot reliably resolve every paraphrase, omission or change of plan.
+- Use synthetic examples in contributions. Run `python -B -m unittest discover -s tests -v`. The tests exercise import, attribution, review separation, mode isolation and a loopback model stub. They do not measure fidelity to a real person.
+
+[Developer guide](docs/integration.en.md) · [Chinese design notes](docs/design.md) · [Skill instructions](skills/personafold/SKILL.md)
+
+The [MIT license](LICENSE) covers the project code and documentation. Permission to use someone's conversations, images, or voice is separate.

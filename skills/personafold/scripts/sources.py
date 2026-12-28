@@ -27,7 +27,7 @@ def paths(inputs):
     seen = set()
     for src in inputs:
         if src.is_symlink() or not src.exists():
-            raise ValueError(f"不存在或是符号链接：{src}")
+            raise ValueError(f"Missing or symbolic link: {src}")
         root = src.resolve()
         candidates = sorted(root.rglob("*")) if root.is_dir() else [root]
         for path in candidates:
@@ -36,9 +36,9 @@ def paths(inputs):
                     any(part.startswith(".") for part in path.relative_to(root).parts)):
                 continue
             if path.suffix.lower() not in EXT:
-                raise ValueError(f"不支持 {path.name}，请单独指定聊天文件或先转换")
+                raise ValueError(f"Unsupported file {path.name}. Select chat files or convert them first.")
             if path.resolve() in seen:
-                raise ValueError(f"重复输入 {path.name}")
+                raise ValueError(f"Duplicate input {path.name}")
             seen.add(path.resolve())
             yield path
 
@@ -56,7 +56,7 @@ def rows(path):
                 continue
             match = LINE.fullmatch(line.strip())
             if not match:
-                raise ValueError(f"{path.name} 第 {n} 行缺说话人。请转换为每行一条，或另用 --notes")
+                raise ValueError(f"{path.name} line {n} has no speaker. Use one message per line or --notes.")
             time, sender, body = match.groups()
             yield n, time or "", sender.strip(), body.strip()
         return
@@ -70,17 +70,17 @@ def rows(path):
         if isinstance(data, dict):
             data = data.get("messages")
         if not isinstance(data, list):
-            raise ValueError(f"{path.name} 需要数组或 messages 数组")
+            raise ValueError(f"{path.name} needs an array or messages array")
         records = enumerate(data, 1)
     for n, row in records:
         if not isinstance(row, dict) or None in row:
-            raise ValueError(f"{path.name} 记录 {n} 不是合法消息对象")
+            raise ValueError(f"{path.name} record {n} is invalid")
         row = {k.strip().lower(): v for k, v in row.items()}
         sender, body = field(row, NAMES), field(row, TEXT)
         if not isinstance(sender, (str, int)) or not str(sender).strip() or not isinstance(body, str):
-            raise ValueError(f"{path.name} 记录 {n} 的说话人或消息格式不支持")
+            raise ValueError(f"{path.name} record {n} has an invalid sender or message")
         if not any(k in row for k in TEXT):
-            raise ValueError(f"{path.name} 找不到消息列")
+            raise ValueError(f"{path.name} has no text field")
         yield n, str(field(row, DATES))[:40], str(sender).strip(), body.strip()
 
 
@@ -89,13 +89,13 @@ def people(inputs):
     for path in paths(inputs):
         counts.update(sender for _, _, sender, _ in rows(path))
     if not counts:
-        raise ValueError("未找到可解析的聊天")
+        raise ValueError("No messages found")
     return counts
 
 
 def prepare(inputs, person, partner, notes):
     if not person.strip() or not partner.strip() or person.strip() == partner.strip():
-        raise ValueError("本人和对方必须是两个不同的说话人")
+        raise ValueError("Choose two distinct speakers")
     roles = {person.strip(): "self", partner.strip(): "peer"}
     records, index = [], {}
     counts = Counter()
@@ -116,17 +116,17 @@ def prepare(inputs, person, partner, notes):
         previous = None
         for n, time, sender, text in rows(path):
             if sender not in roles:
-                raise ValueError(f"{path.name} 记录 {n} 出现第三方或未映射说话人，请先分离双人对话")
+                raise ValueError(f"{path.name} record {n} has an unknown speaker. Isolate a two-person chat.")
             if not text:
                 previous = None
                 counts["empty"] += 1
                 continue
             add(roles[sender], text, time, n, path)
     if not counts["self"] or not counts["peer"]:
-        raise ValueError("双人聊天中必须有双方的有效文本")
+        raise ValueError("Both speakers must have usable messages")
     for path in paths(notes):
         if path.suffix.lower() not in {".md", ".txt"}:
-            raise ValueError("附加笔记请使用 TXT 或 Markdown")
+            raise ValueError("Notes must be TXT or Markdown")
         for n, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
             if line.strip():
                 add("note", line.strip(), "", n, path)

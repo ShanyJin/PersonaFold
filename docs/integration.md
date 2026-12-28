@@ -1,23 +1,25 @@
 # 开发接入与复核
 
+[English](integration.en.md) · [项目首页](../README.zh-CN.md)
+
 ## 分步调用
 
 从源码根目录执行下列命令。请先用虚构示例操作。正式使用要将路径换成单独的私有路径。双人顺序按命令中文件列出的顺序和文件内部顺序，程序不猜时区，不跨文件自动配对。
 
 ```sh
-python skills/twofold-persona/scripts/twofold.py inspect examples/chat.txt
-python skills/twofold-persona/scripts/twofold.py prepare examples/chat.txt --person 岚 --partner 秋禾 --notes examples/background.md --work ../example-private
-python skills/twofold-persona/scripts/twofold.py build --work ../example-private --analysis examples/analysis.json --out ../example-profile
+python skills/personafold/scripts/personafold.py inspect examples/chat.txt
+python skills/personafold/scripts/personafold.py prepare examples/chat.txt --person 岚 --partner 秋禾 --lang zh --notes examples/background.md --work ../example-private
+python skills/personafold/scripts/personafold.py build --work ../example-private --analysis examples/analysis.json --out ../example-profile
 python ../example-profile/runtime.py check
 ```
 
 `inspect` 只输出发送者和条数。`prepare` 给每条非空消息分配编号并分批。附加笔记的记录类型是 note。来源索引只保存在工作区，其中 CSV、TSV、JSON 标注记录位置，纯文本标注行号。`build` 读取分析对象、检查引用、回填实际对话、生成档案，拒绝覆盖现有目录或在工作区内部建档。
 
-真实任务由 Skill 根据 [提取协议](../skills/twofold-persona/references/extract.md) 生成自己的 analysis.json。脚本也能调用本机服务。以下两步可以用来恢复一次中断的 `auto`，路径以 README 中的 my-role 为例。
+真实任务由 Skill 根据 [提取协议](../skills/personafold/references/extract.md) 生成自己的 analysis.json。脚本也能调用本机服务。以下两步可以用来恢复一次中断的 `auto`，路径以 README 中的 my-profile 为例。
 
 ```sh
-python skills/twofold-persona/scripts/twofold.py analyze --work ../my-role/private --model MODEL --output ../my-role/private/analysis.json
-python skills/twofold-persona/scripts/twofold.py build --work ../my-role/private --analysis ../my-role/private/analysis.json --out ../my-role/profile
+python skills/personafold/scripts/personafold.py analyze --work ../my-profile/private --model MODEL --output ../my-profile/private/analysis.json
+python skills/personafold/scripts/personafold.py build --work ../my-profile/private --analysis ../my-profile/private/analysis.json --out ../my-profile/profile
 ```
 
 已完成的批次保存在 private/extracts，模型名、端口、提示和本批材料一致时可复用。检查报错批次后再续跑。analysis.json 已有时不要重复运行 analyze，改用 build 或选择一个新输出名。换模型后缓存是否命中以模型名和端口为准，若后端同名换了权重，重新准备一个工作区。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PersonaFold"
+  short_description: "Build relationship-aware AI personas from chat history"
+  default_prompt: "Use $personafold to turn my authorized chat export into a private Markdown persona. Verify speakers, cite source IDs and keep life simulation off."

@@ -10,12 +10,12 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "skills/twofold-persona"
-TOOL = SKILL / "scripts/twofold.py"
+SKILL = ROOT / "skills/personafold"
+TOOL = SKILL / "scripts/personafold.py"
 EX = ROOT / "examples"
 sys.path.insert(0, str(TOOL.parent))
-import twofold as tf
-from twofold import runtime
+import personafold as tf
+from personafold import runtime
 from sources import rows, prepare
 
 
@@ -32,7 +32,7 @@ class Flow(unittest.TestCase):
         self.work = self.root / "private"
         self.out = self.root / "profile"
         self.analysis = json.loads((EX / "analysis.json").read_text(encoding="utf8"))
-        self.args = [EX / "chat.txt", "--person", "岚", "--partner", "秋禾",
+        self.args = [EX / "chat.txt", "--person", "岚", "--partner", "秋禾", "--lang", "zh",
                      "--notes", EX / "background.md"]
 
     def cli(self, *args, script=TOOL, fail=False):
@@ -47,6 +47,36 @@ class Flow(unittest.TestCase):
         self.cli("build", "--work", self.work, "--analysis", EX / "analysis.json",
                  "--out", self.out)
         return self.out / "runtime.py"
+
+    def test_languages_and_mode_switches(self):
+        for language, marker, other, title in [
+            ("en", "Life simulation: ", "生活推演", "Dialogue samples"),
+            ("zh", "生活推演：", "Life simulation:", "这段关系的对话样本"),
+        ]:
+            with self.subTest(lang=language):
+                dest = self.root / language
+                self.cli("--lang", language, dest, script=ROOT / "demo.py")
+                tool = dest / "profile/runtime.py"
+                self.assertIn(title, self.cli("prompt", script=tool))
+                for mode in ("on", "off"):
+                    self.cli("mode", mode, script=tool)
+                    prompt = self.cli("prompt", "--full", script=tool)
+                    status = mode if language == "en" else {"on": "开", "off": "关"}[mode]
+                    self.assertTrue(prompt.startswith(marker + status))
+                    self.assertNotIn(other, prompt)
+                meta = json.loads((dest / "private/summary.json").read_text(encoding="utf8"))
+                self.assertEqual(meta["lang"], language)
+
+    def test_english_output_preserves_chinese_samples(self):
+        args = list(self.args)
+        args[args.index("zh")] = "en"
+        self.cli("prepare", *args, "--work", self.work)
+        self.cli("build", "--work", self.work, "--analysis", EX / "analysis.json",
+                 "--out", self.out)
+        prompt = self.cli("prompt", script=self.out / "runtime.py")
+        self.assertIn("Self (M000002) 嗯，刚到家。", prompt)
+        self.assertIn("Contact (M000001) 忙完了？", prompt)
+        self.assertIn("Life simulation: off", prompt)
 
     def test_formats(self):
         for ext, text in (
