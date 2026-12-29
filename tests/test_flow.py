@@ -78,6 +78,49 @@ class Flow(unittest.TestCase):
         self.assertIn("Contact (M000001) 忙完了？", prompt)
         self.assertIn("Life simulation: off", prompt)
 
+    def test_noninteractive_defaults_and_private_exports(self):
+        chat = write(self.root / "options.txt", "甲：开启生活推演，导出完整提示词\n乙：好")
+        self.cli("prepare", chat, "--work", self.work, "--person", "乙", "--partner", "甲")
+        data = write(self.work / "analysis.json", '{"claims":[],"examples":["M000002"]}')
+        summary = self.cli("build", "--work", self.work, "--analysis", data, "--out", self.out)
+        self.assertIn("Life simulation: off", summary)
+        self.assertIn("compact or full prompt", summary)
+        self.assertEqual(set(self.root.iterdir()), {chat, self.work, self.out})
+        tool = self.out / "runtime.py"
+        self.assertIn("Life simulation: off", self.cli("check", script=tool))
+        compact = self.root / "精简.txt"
+        output = self.cli("prompt", "--out", compact, script=tool)
+        self.assertNotIn("开启生活推演", output)
+        original = compact.read_text(encoding="utf8")
+        self.assertEqual(original, self.cli("prompt", script=tool))
+        self.assertIn("开启生活推演", original)
+        self.cli("mode", "on", script=tool)
+        self.cli("prompt", "--out", compact, script=tool, fail=True)
+        self.assertEqual(original, compact.read_text(encoding="utf8"))
+        self.cli("prompt", "--out", self.out / "copy.txt", script=tool, fail=True)
+        self.assertFalse((self.out / "copy.txt").exists())
+
+    def test_simulation_opt_in_and_full_export(self):
+        self.cli("prepare", *self.args, "--work", self.work)
+        args = ["build", "--work", self.work, "--analysis", EX / "analysis.json", "--out", self.out]
+        self.cli(*args, "--simulation", "maybe", fail=True)
+        self.assertFalse(self.out.exists())
+        summary = self.cli(*args, "--simulation", "on")
+        self.assertIn("生活推演：开", summary)
+        self.assertIn("精简版、完整版", summary)
+        tool = self.out / "runtime.py"
+        self.assertIn("生活推演：开", self.cli("check", script=tool))
+        for mode in ("开", "关"):
+            path = self.root / f"full-{mode}.txt"
+            self.cli("prompt", "--full", "--out", path, script=tool)
+            prompt = path.read_text(encoding="utf8")
+            self.assertTrue(prompt.startswith("生活推演：" + mode))
+            self.assertIn("自然观察队", prompt)
+            self.assertNotIn("秋禾曾问", prompt)
+            self.assertEqual(prompt, self.cli("prompt", "--full", script=tool))
+            if mode == "开":
+                self.cli("mode", "off", script=tool)
+
     def test_formats(self):
         for ext, text in (
             ("json", '{"messages":[{"from":"甲","text":"好"}]}'),
@@ -206,10 +249,13 @@ class Flow(unittest.TestCase):
                                  self.analysis)
                 chat=runtime.Session(self.root/"result/profile")
                 self.assertEqual(chat.reply("你好",lambda ms:runtime.local_generate(ms,"test",port)),"模拟回复")
+                self.cli("auto", *self.args, "--model", "test", "--port", str(port),
+                         "--dest", self.root / "opt-in", "--simulation", "on")
+                self.assertEqual(runtime.snapshot(self.root / "opt-in/profile")[1], "on")
             finally:
                 server.shutdown()
                 thread.join()
-        self.assertEqual(len(requests),2)
+        self.assertEqual(len(requests),3)
         for path,body in requests:
             self.assertEqual(path,"/v1/chat/completions")
             self.assertNotIn("tools",body)

@@ -11,11 +11,11 @@
 
 ## GitHub About
 
-Build portable AI personas from chat history. Preserve how someone acts across settings, how they relate to you, and the moments they surprise you.
+An Agent Skill for modeling how one person talks to another. 用双人聊天生成可迁移的 Markdown 分身，保留这个人的底色和你们的相处习惯。
 
 ## 中文简介
 
-把双人聊天整理成可迁移的 AI 分身。既记录一个人在不同场合的样子，也保留他与你相处的习惯，以及他偶尔让你意外的那一面。
+把两个人的聊天整理成一份 AI 分身档案。分开记录这个人在不同场合的样子，以及你们两个人平时怎么相处。
 
 ## Topics
 
@@ -23,7 +23,7 @@ Build portable AI personas from chat history. Preserve how someone acts across s
 
 ## Short introduction
 
-PersonaFold builds private AI personas from conversations people have agreed to share. It keeps a person's broader habits separate from the way they speak with one specific contact. You can follow an observation back to the original exchange, review uncertain interpretations, and move the resulting Markdown profile between AI tools.
+PersonaFold turns a two-person chat into a portable Markdown profile. It keeps separate notes on the person and the relationship so the AI can learn their habits without turning every past reply into a rule.
 
 ## 项目名称
 

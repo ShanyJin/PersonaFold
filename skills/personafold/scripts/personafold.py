@@ -244,7 +244,7 @@ def build(args):
         (draft / "media").mkdir()
         shutil.copyfile(SKILL / "assets" / ("media.zh.md" if lang == "zh" else "media.md"), draft / "media" / "INDEX.md")
         shutil.copyfile(SKILL / "assets" / "runtime.py", draft / "runtime.py")
-        runtime.set_mode(draft, "off", lang)
+        runtime.set_mode(draft, args.simulation, lang)
         runtime.snapshot(draft, True)
         fresh(args.out)
         review_path = args.work / ("review-" + args.out.name + ".md")
@@ -253,7 +253,18 @@ def build(args):
         with review_path.open("x", encoding="utf8") as f:
             f.write(review + "\n")
         draft.rename(args.out)
-    print(f"Created {args.out} (simulation off). Review: {review_path}")
+    mode = runtime.rules(lang)[0][args.simulation].splitlines()[0]
+    if lang == "zh":
+        print(f"档案 {args.out}　{mode}　复核单 {review_path}")
+        print("可以请 PersonaFold 助手开关生活推演，或另存精简版、完整版提示词。")
+    else:
+        print(f"Created {args.out}. {mode}. Review: {review_path}")
+        print("Ask the PersonaFold assistant to switch life simulation or save a compact or full prompt.")
+
+
+def simulation_option(parser):
+    parser.add_argument("--simulation", choices=("off", "on"), default="off",
+                        help="Allow imagined daily life only for the current chat (default: off)")
 
 
 def main():
@@ -271,6 +282,7 @@ def main():
             if op == "prepare":
                 parser.add_argument("--work", type=Path, required=True)
             else:
+                simulation_option(parser)
                 parser.add_argument("--dest", type=Path, required=True)
                 parser.add_argument("--model", required=True)
                 parser.add_argument("--port", type=int, default=11434)
@@ -280,6 +292,7 @@ def main():
     parser.add_argument("--port", type=int, default=11434)
     parser.add_argument("--output", type=Path, required=True)
     parser = commands.add_parser("build")
+    simulation_option(parser)
     for name in ("work", "analysis", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     args = cli.parse_args()

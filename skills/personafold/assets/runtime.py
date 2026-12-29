@@ -29,7 +29,7 @@ GUIDE_ZH = """## 读取方式
 使用文件型助手时，先读 persona/profile.md、relationship/profile.md、relationship/examples.md 和 relationship/memory.md。
 需要时查 persona/behavior.md 和 persona/experiences.md。
 media/INDEX.md 只供查找获准的素材，不自动发送。没有授权就不访问其他目录。
-切换由维护者在终端执行 python runtime.py mode on 或 off，之后新开会话。
+仅维护者可在角色对话之外请 PersonaFold 助手切换生活推演。切换后新开会话。
 """
 
 
@@ -51,7 +51,7 @@ GUIDE = """## File access
 Start with persona/profile.md, relationship/profile.md, relationship/examples.md and relationship/memory.md.
 Read persona/behavior.md and persona/experiences.md when needed.
 Consult media/INDEX.md only for approved local assets. Do not send files or read unrelated directories.
-Only the maintainer can switch modes using python runtime.py mode on or off. Then start a new session.
+Only the maintainer may ask the PersonaFold assistant to change modes outside roleplay. Start a fresh session after a change.
 """
 
 
@@ -209,6 +209,8 @@ def main():
     for op in ("prompt", "chat"):
         sub = commands.add_parser(op)
         sub.add_argument("--full", action="store_true")
+        if op == "prompt":
+            sub.add_argument("--out", type=Path, help="Save to a new private UTF-8 file outside the profile")
         if op == "chat":
             sub.add_argument("--model", required=True)
             sub.add_argument("--port", type=int, default=11434)
@@ -228,7 +230,15 @@ def main():
         read(ROOT, "media/INDEX.md")
         print("Profile OK.", rules(lang)[0][mode].splitlines()[0])
     elif args.action == "prompt":
-        print(compose(snapshot(ROOT, args.full)))
+        prompt = compose(snapshot(ROOT, args.full))
+        if args.out is None:
+            print(prompt)
+        else:
+            if args.out.resolve().is_relative_to(ROOT):
+                raise ValueError("Save the private prompt outside the profile")
+            with args.out.open("x", encoding="utf8", newline="\n") as f:
+                f.write(prompt + "\n")
+            print(f"Saved private prompt to {args.out}")
     else:
         session = Session(full=args.full)
         print("AI simulation ·", rules(session.state[3])[0][session.state[1]].splitlines()[0], "· /quit to exit")

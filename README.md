@@ -1,216 +1,52 @@
 # PersonaFold
 
-**English** · [简体中文](README.zh-CN.md)　|　[Design](docs/design.en.md) · [Run the demo](#run-the-demo) · [Use the Skill](#use-the-skill) · [Local models](#run-with-a-local-model)
+English · [简体中文](README.zh-CN.md)　|　[User guide](docs/integration.en.md) · [Design notes](docs/design.en.md) · [MIT](LICENSE)
 
-**Give an AI ten years of messages between you and one person. Has it learned what they're like, or what they're like with you?**
+PersonaFold is an open-source Agent Skill that turns a conversation between two people and optional notes into a Markdown profile. It helps an AI simulate how one of them talks to the other. You can take the profile with you when you change models.
 
-Imagine someone who lights up a room full of friends and usually sends their partner just a few words. If you're trying to recreate how they talk to their partner, should you keep what you know about their warmth with friends?
+## Which version of me would I give an AI?
 
-PersonaFold keeps **the warmth and the circumstances in which it appears**. Calling the person cold erases a side of them. Giving their partner the same exuberant welcome they give their friends erases something about the relationship.
+I started this project for a friend. Somewhere along the way I wondered what I'd do if I wanted to make a copy of myself.
 
-PersonaFold is an open-source Agent Skill for building AI personas from two-person chat history and optional notes. Two layers of portable Markdown describe **the person across settings** and **the way these two people relate**. The current exchange gives the model a reason to draw on one side of the person or another.
+A few friends come to me when they have a problem. I'm usually happy to help them figure out what to do. With another friend, facing the very same problem, all I might want is to hear them say, “It's okay. I've got you.”
 
-`Python 3.10+` · `Standard library` · `English & Chinese` · [MIT license](LICENSE)
+How would I explain to an AI what kind of person I am?
 
-## What makes PersonaFold different
+Eventually I realized how much I was asking of a chat history. What I had in front of me was a record of how two people got along. I could start there, with just that one relationship.
 
-### 1. Keep the person and the relationship in view at the same time
+I still wanted to keep those other sides of me. Say I'm home sick and one of the friends who usually comes to me for advice checks in. I might find myself asking, “Could you stay on the phone with me for a bit?”
 
-We model one side of a two-way relationship. In our example, the AI speaks as Lan in a conversation with her partner, Kai. Both speakers matter, for different reasons. When Kai asks, “Are you avoiding me?”, we learn what Kai is wondering. The question alone tells us very little about Lan's motives.
+If I turn everything I've done in the past into a rule, I might just trap myself there.
 
-| Layer | What we want to learn | What we know about Lan |
-| --- | --- | --- |
-| Person · `persona/` | What matters to this person? What choices have they made? How do they act in different settings? | Lan loves bird guides and once indexed them for a library. She often introduces newcomers to birds at her nature club. |
-| Relationship · `relationship/` | How does this person respond to this particular contact? What have they shared, agreed to, or changed their minds about? | Lan gives Kai brief confirmations. When Kai finds the book she's been looking for, she asks several questions in a row. |
+## One relationship, two layers
 
-Each layer has its own history. Indexing books belongs to Lan's past. Moving a Sunday meeting from three to four belongs to Lan and Kai. With permission, the first detail can travel to a different relationship. The second stays with this pair.
+I keep two sets of notes, each with its own memories.
 
-### 2. Leave room for the exception
+- **The person** lives in `persona/`. What matters to me, what I've lived through and which sides of me come out around different people.
+- **The relationship** lives in `relationship/`. What we call each other, how we pick up on each other's cues, what we've done together and what we've only made plans to do.
 
-> **Kai**　Done for the day?
->
-> **Lan**　Yep. Just got home.
->
-> **Kai**　Found that bird guide you've been looking for!
->
-> **Lan**　Wait, really?! The blue cover? Send me a picture!
+**The first layer holds the possibilities. The second describes how they usually play out between us.**
 
-Turn the first exchange into a rule like “Always answer in five words or fewer,” and the profile forbids the very reply that may feel most like Lan.
+So I'd write “I rarely ask this friend for help.” Whether I ask today depends on what's going on between us. There's no timer telling the model when to change moods.
 
-**Describe habits. Enforce boundaries.** “Lan usually keeps routine confirmations short” leaves room for an excited reply. “Never invent a shared memory” holds in every situation.
+## Should the persona get to imagine a day of its own?
 
-There is no personality switch, mood score, or one-in-ten chance of warmth. The model sees both layers together. The third input is what just happened in the conversation. **Sometimes the reason a person suddenly sounds different is the message you just sent.**
+I left life simulation off for my friend. I wanted us to be able to leave some things unknown.
 
-The [fictional example](examples/en/chat.txt) makes an important distinction. The [background notes](examples/en/background.md) tell us how Lan talks to newcomers. [Her own replies to Kai](examples/en/analysis.json) show that excitement can surface in this relationship too. Without the second piece of evidence, that reaction would be a possibility, not an established pattern between them.
+You get to choose. With simulation off, the persona can still be delighted or hurt by something you just said. Turn it on and it can also imagine how its day went. The runtime keeps those details in the current conversation and never writes them back to the person's profile. Both modes tell the model to leave gaps in your shared history alone.
 
-### 3. Separate the freedom to respond from permission to invent a life
+## Try it
 
-Lan can always say “Send me a picture!” If she adds “I was in that shop looking for it this morning,” she has made a claim about something outside this conversation.
+1. Copy the entire [personafold folder](skills/personafold) into your assistant's skills directory. In Codex, look for `~/.codex/skills/personafold/SKILL.md` after installation. The assistant needs local file access and Python 3.10 or newer.
+2. Start a new conversation, attach an authorized two-person chat and tell `$personafold` who to simulate and who they're talking to. A short biography helps, especially if it covers parts of their life that rarely come up in the chat.
+3. The assistant asks about life simulation and whether you'd like a prompt to paste into another AI. If it can't pause, it creates just the folder with simulation off and explains the options afterward. You can ask the assistant to change them later.
 
-- **Life simulation off, by default.** Lan can say something new, surprise Kai with her enthusiasm, or reason through a hypothetical choice. Without evidence, her morning remains unknown.
-- **Life simulation on.** Lan may improvise an ordinary detail about her own day. It lasts only within this simulation. It cannot establish what the real person did or become an automatic update to the archive.
+Read the private review notes first. A file-aware AI starts at `AGENTS.md` inside the profile. Other hosts can use an exported prompt. After a mode change, start a new conversation and replace any prompt you copied elsewhere.
 
-The same profile supports both uses. The maintainer controls the permission. The model chooses how to respond in the moment. Neither mode needs a system that schedules emotional changes.
+Get permission from the people involved. A cloud assistant can see the material you give it. To try fictional data offline, run `python demo.py` from the repository root. No model is required.
 
-### 4. Let the profile travel across models
+[Local models, file formats and integration](docs/integration.en.md) · [Design and evaluation](docs/design.en.md)
 
-**One entry point, two core directories.** `AGENTS.md` sets boundaries and reading order. `persona/` and `relationship/` hold editable records. Optional media lives separately. A new model can start with the same evidence.
+I've shared the reasoning behind this project along with the code. If you've tried something similar, I'd love to hear about it in [Issues](https://github.com/ShanyJin/PersonaFold/issues) or a pull request. Please use fictional examples.
 
-- **Enough context for the first reply.** The default prompt includes personal background, the relationship, dialogue samples and shared memory. A sample proposing three o'clock travels with the later confirmation of four.
-- **More detail when needed.** A file-aware assistant can read cross-context behavior and personal history on demand. On a text-only host, `prompt --full` includes all six pages. Test each model separately. A portable profile cannot guarantee identical behavior.
-- **An evidence trail.** The model proposes observations and selects reply IDs. Python retrieves both sides from normalized, partially masked records. Items marked `review` stay out of chat. The runtime never uses its own replies to extend the real person's biography.
-
-Read [the design rationale and controlled conversation tests](docs/design.en.md) to explore what changes when you vary only the contact or the situation.
-
-These are engineering choices. A transcript cannot establish a person's entire inner life, and simulating a day provides no evidence of consciousness.
-
-## Run the demo
-
-From the repository root, with Python 3.10 or newer:
-
-```sh
-python demo.py
-python demo-en/profile/runtime.py check
-python demo-en/profile/runtime.py prompt
-```
-
-The demo runs offline with prepared claims. It exercises import, validation, profile generation and prompt assembly. You do not need a model, account or API key. For the Chinese example, use `python demo.py --lang zh`. To rerun without overwriting a demo, choose another destination, for example `python demo.py second-run`.
-
-**Three things to look for**
-
-1. Open `demo-en/profile/relationship/examples.md`. Lan's short answer and her burst of enthusiasm both survive.
-2. In `relationship/memory.md`, Sunday at **4** supersedes the earlier proposal of **3**. There is no evidence the meeting happened.
-3. In `demo-en/private/review-profile.md`, Kai's question about being avoided stays a question. It does not become a trait in the simulated person.
-
-## Use the Skill
-
-Choose this path if your AI assistant can read local files, run Python and follow Agent Skills instructions.
-
-1. Copy the entire [skills/personafold](skills/personafold) folder into your assistant's skills directory. If you downloaded the standalone Skill ZIP, extract its `personafold` folder instead. An example Codex installation is `~/.codex/skills/personafold/SKILL.md`.
-2. Open a new session. Supply only the authorized files. If your host does not discover skills automatically, point it to [SKILL.md](skills/personafold/SKILL.md) and ask it to follow that workflow.
-3. Identify the person to simulate and the other speaker. You can use a request like this.
-
-> Use $personafold on the attached chat and notes. Model Lan in conversations with Kai. Both participants have approved this private use. Check the speakers, keep uncertain interpretations in review, generate an English profile and leave life simulation off.
-
-The assistant interprets the messages, selects evidence and prepares the analysis. The scripts check the references and assemble the files. **A cloud assistant can see the material you give it.** If that is unsuitable, keep private files off the service and use a local model.
-
-## Run with a local model
-
-Use this path for unattended extraction without a Skill host. You supply an existing local model server at `127.0.0.1` that accepts `POST /v1/chat/completions` and JSON object output. Replace `MODEL` with its model ID. The default port is 11434.
-
-```sh
-python skills/personafold/scripts/personafold.py inspect ../chat.txt
-python skills/personafold/scripts/personafold.py auto ../chat.txt --person Lan --partner Kai --notes ../notes.md --lang en --dest ../my-profile --model MODEL
-```
-
-- Omit `--notes ../notes.md` if there are no notes. Repeat `--notes` for more files.
-- Match the sender labels exactly. `--person` is the speaker to simulate. `--partner` is the other person in this conversation.
-- Choose `--lang en` or `--lang zh` during `prepare` or `auto`. English is the default. Extracted descriptions and generated profile instructions follow this setting. Dialogue samples retain their original language.
-- `--port` changes the local port. `--chars` sets the batch size in characters, including normalized metadata. Default 12,000, minimum 500.
-- Pick a new private destination for each relationship. The tool refuses to overwrite an existing destination. It downloads no models and does not fall back to a cloud API. Check whether your local server itself forwards requests or retains logs.
-
-### Supported input
-
-For TXT and Markdown, use one UTF-8 message per line. The timestamp is optional.
-
-```text
-[2026-05-04 09:10] Kai: They have an event at 3. How about 4 instead?
-[2026-05-04 09:12] Lan: Sure, Sunday at 4.
-```
-
-| Format | Expected shape |
-| --- | --- |
-| TXT, Markdown | `Name: message` or `Name：message`, optionally preceded by a date or time |
-| CSV, TSV | Header row with `sender`, `text` and optional `time` |
-| JSON | Array of message objects, or an object with a `messages` array |
-| JSONL | One message object per line |
-| Supplemental notes | TXT or Markdown, one observation per line, passed separately via `--notes` |
-
-```json
-{"sender":"Lan","text":"Sure, Sunday at 4.","time":"2026-05-04 09:12"}
-```
-
-Give the importer one or more files in order, or a dedicated transcript directory. It does not infer chronology from time zones. Unexpected speakers stop the import. Split group conversations first. Convert native chat databases, screenshots and audio to attributable records before importing. The current pipeline processes text.
-
-## From messages to Markdown
-
-```text
-Authorized messages + notes
-           │
-       prepare ──── numbered batches + private source map
-           │
-    Skill or local model ──── claims + selected reply IDs
-           │
-         build ──── disputed observations → private review
-           │
-        profile/ ── file-aware AI / exported prompt / local chat
-```
-
-The model follows an [extraction contract](skills/personafold/references/extract.md). The program checks the shape of each claim, whether its IDs exist, and a few important attribution rules. For example, a partner's words alone cannot establish a personal trait. A shared event needs evidence from both speakers or a note. A dialogue example must select the modeled speaker's reply immediately after the other speaker in the same file.
-
-A valid citation can still support a bad interpretation. Review the original messages, especially where irony, missing context, renamed contacts or conflicting dates could change the meaning.
-
-### The output
-
-```text
-my-profile/
-├── private/                   Keep away from the chat runtime
-│   ├── sources.json           ID → local file and line or record number
-│   ├── batches/               Normalized messages
-│   ├── extracts/              Local model checkpoints, when used
-│   ├── analysis.json          Claims and example selections
-│   └── review-profile.md      Uncertainty and review checklist
-└── profile/                   Private, portable runtime folder
-    ├── AGENTS.md              Active simulation policy and file guide
-    ├── persona/
-    │   ├── profile.md         Background, preferences and choices
-    │   ├── behavior.md        Observed behavior in other settings
-    │   └── experiences.md     Personal history
-    ├── relationship/
-    │   ├── profile.md         How these two people interact
-    │   ├── examples.md        Selected dialogue pairs
-    │   └── memory.md          Shared events, plans and corrections
-    ├── media/INDEX.md         Optional registry for approved assets
-    └── runtime.py             Standalone standard-library runtime
-```
-
-For a new contact, build a separate folder. Reuse personal information only where permission covers that use. Keep each relationship's private material isolated.
-
-## Use the profile with another AI
-
-After review, open a terminal in the generated `profile/` directory.
-
-| Goal | Command |
-| --- | --- |
-| Check the current policy and files | `python runtime.py check` |
-| Export the four core pages as a system prompt | `python runtime.py prompt` |
-| Include behavior across settings and personal history | `python runtime.py prompt --full` |
-| Chat through a local model | `python runtime.py chat --model MODEL` |
-| Allow fictional everyday details | `python runtime.py mode on` |
-| Return to grounded conversation | `python runtime.py mode off` |
-| Search the six profile pages | `python runtime.py search guide` |
-| Find an eligible sticker path without sending it | `python runtime.py pick happy` |
-
-For a file-aware assistant, open only the reviewed `profile/` directory with read-only access and point it to `AGENTS.md`. For a plain chat interface, paste the exported prompt into its persona or system field. A third-party host cannot see local changes automatically. Re-export and start a new chat after changing the mode.
-
-### What the switch actually controls
-
-| Situation | Off · default | On · optional |
-| --- | --- | --- |
-| Kai sends good news | Lan can react with surprise and excitement | The same reaction is possible |
-| Kai asks what Lan did this morning and the archive is silent | Acknowledge the gap | Lan may improvise a personal detail for this simulation |
-| Kai asks whether a fictional event happened in real life | Use verified records only | Distinguish the invented detail from the record |
-| Shared history and profile updates | No invented shared past or automatic write-back | Same boundaries |
-
-The bundled session checks the active entry and loaded pages before and after generation. Changing the switch invalidates the previous session, even if you switch back. The runtime sends at most 12 earlier turns, exposes no write tools to the model and does not save chat history. External hosts need their own memory isolation. Prompt rules cannot guarantee factual accuracy.
-
-## Privacy, testing and contributions
-
-- Use only materials approved for this purpose. The importer attempts limited masking of obvious identifiers and marked credentials. Names, places, indirect identifiers and sensitive details can remain.
-- Both output directories and exported prompts are private. Share a clean project archive. Never publish a participant's profile, chat history, source map or local logs as part of a bug report.
-- For long transcripts, review cross-batch contradictions. The local path caches validated batches and removes identical observations at rendering time. It cannot reliably resolve every paraphrase, omission or change of plan.
-- Use synthetic examples in contributions. Run `python -B -m unittest discover -s tests -v`. The tests exercise import, attribution, review separation, mode isolation and a loopback model stub. They do not measure fidelity to a real person.
-
-[Developer guide](docs/integration.en.md) · [Design notes](docs/design.en.md) · [Skill instructions](skills/personafold/SKILL.md)
-
-The [MIT license](LICENSE) covers the project code and documentation. Permission to use someone's conversations, images, or voice is separate.
+ShanyJin 闪耀金金

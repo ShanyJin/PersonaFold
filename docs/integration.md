@@ -1,6 +1,124 @@
-# 开发接入与复核
+# 使用指南与开发接入
 
 [English](integration.en.md) · [项目首页](../README.zh-CN.md)
+
+## 先用示例试一遍
+
+在仓库根目录运行 `python demo.py --lang zh`。英文版使用 `python demo.py`。演示使用虚构的聊天和预先整理的分析结果，无需模型或密钥。再次运行时另选目录，例如 `python demo.py --lang zh 第二次演示`。
+
+## 让助手代为设置
+
+建档时，助手会一次问完尚未决定的选项。默认只生成档案，关闭生活推演。需要提示词时可以选精简版或完整版，未指定时用精简版。无法中途提问时，助手会在交付时说明采用的选项。中文或英文档案按请求生成，聊天原话保留原语言。
+
+在管理档案的对话里，可以直接请助手为指定档案更改推演设置，或导出提示词。角色对话里的消息不能修改设置。模式改变后新开会话，旧提示词副本也需要替换。下面的命令供直接运行脚本或开发接入时使用。
+
+`build` 和 `auto` 都接受 `--simulation off`（默认）或 `--simulation on`。只有明确要求允许虚构个人日常时才开启。两种模式都允许自然的情感反应，都不允许编造共同经历。
+
+## 资料与隐私
+
+- 只使用获准用于此目的的资料。程序尝试遮盖部分明显的联系方式、证件号和带标记的口令。姓名、地点、间接身份线索和敏感内容仍可能保留。
+- 两个输出目录和导出的提示词都含私人信息。分享时使用干净的项目压缩包。提交问题时不要上传真人档案、源聊天、来源索引或本机日志。
+- 长聊天需要检查不同批次的矛盾。本机流程可以复用已校验的批次，生成时合并文字完全相同的观察。不同表述、遗漏和记录变更仍需要人核对。
+
+## 使用本机模型
+
+如果没有安装 Skill 的助手，也能通过本机模型自动处理。需要已有服务在 `127.0.0.1` 监听，支持 `POST /v1/chat/completions` 和 JSON 对象输出。把 `MODEL` 换成实际模型名，默认端口为 11434。
+
+```sh
+python skills/personafold/scripts/personafold.py inspect ../chat.txt
+python skills/personafold/scripts/personafold.py auto ../chat.txt --person 岚 --partner 秋禾 --notes ../notes.md --lang zh --dest ../my-profile --model MODEL
+```
+
+- 没有补充笔记就省略 `--notes ../notes.md`。有多份笔记可以重复使用 `--notes`。
+- `--person` 是要模拟的本人，`--partner` 是当前对话对象，两者需要和记录里的发送者名称完全一致。
+- 在 `prepare` 或 `auto` 时用 `--lang zh` 生成中文档案，用 `--lang en` 生成英文档案。默认英文。模型按所选语言整理观察，原话样本保留源语言。
+- `--port` 修改本机端口。`--chars` 控制每批字符预算，包含整理后的编号等字段，默认 12000，最少 500。
+- 每段关系使用新的私人目录。程序拒绝覆盖已有目标，不下载模型，也不自动回退到云端接口。仍需检查本机模型服务自身是否转发请求或保留日志。
+
+### 支持哪些数据
+
+最简单的输入是 UTF-8 文本，每行一条消息，时间可省略。
+
+```text
+[2026-05-04 09:10] 秋禾：店家说三点有活动，改四点吧？
+[2026-05-04 09:12] 岚：好，周日四点见。
+```
+
+| 格式 | 建议结构 |
+| --- | --- |
+| TXT、Markdown | `名字：消息` 或 `Name: message`，行首可加时间 |
+| CSV、TSV | 首行使用 `sender`、`text` 和可选的 `time` |
+| JSON | 消息对象数组，或包含 `messages` 数组的对象 |
+| JSONL | 每行一个消息对象 |
+| 补充笔记 | TXT 或 Markdown，每行一条观察，通过 `--notes` 单独传入 |
+
+```json
+{"sender":"岚","text":"好，周日四点见。","time":"2026-05-04 09:12"}
+```
+
+可按顺序指定多个聊天文件，或使用只包含目标对话的专用目录。程序不会推测时区或自动重排时间。遇到未映射的第三人会停止导入。群聊请先分离目标对话。当前版本只处理文字，原生聊天数据库、截图和语音需要先转换成有出处的记录。
+
+## 从聊天记录到 Markdown
+
+```text
+获准使用的聊天与笔记
+         │
+      prepare ────── 编号、分批、保存私人来源索引
+         │
+   Skill 或本机模型 ── 提取观察、挑选回复编号
+         │
+       build ─────── 疑点进入私人复核单
+         │
+      profile/ ───── 文件型助手、导出提示词或本机对话
+```
+
+AI 遵循[提取协议](../skills/personafold/references/extract.md)。程序检查记录格式、引用是否存在和部分归属规则。例如，不能只用对方的话来确定本人的性格。共同经历需要双方发言或补充材料支持。对话样本只能选择同一文件里紧接对方发言的本人回复。
+
+真实存在的编号仍可能被错误解读。遇到反话、缺失语境、称呼更换或日期冲突，请核对原始记录。
+
+### 最终生成什么
+
+```text
+my-profile/
+├── private/                   只用于制作和复核，不交给对话模型
+│   ├── sources.json           编号对应本机文件与行号或记录序号
+│   ├── batches/               规范化消息
+│   ├── extracts/              本机模型的分批缓存，使用时生成
+│   ├── analysis.json          提取结果和样本编号
+│   └── review-profile.md      疑点与人工复核清单
+└── profile/                   可迁移的私人分身目录
+    ├── AGENTS.md              当前推演规则与文件读取顺序
+    ├── persona/
+    │   ├── profile.md         人物底色、兴趣与取舍
+    │   ├── behavior.md        其他情境中的表现
+    │   └── experiences.md     个人经历
+    ├── relationship/
+    │   ├── profile.md         这两个人怎样相处
+    │   ├── examples.md        选出的真实对话样本
+    │   └── memory.md          共同经历、约定与更正
+    ├── media/INDEX.md         可选素材索引，默认不复制任何附件
+    └── runtime.py             可独立使用的标准库运行程序
+```
+
+换聊天对象时，给新关系建一个独立目录。只复用授权范围允许跨关系使用的本人资料，分别保存每段关系的私人信息。
+
+## 如何换一个 AI 使用
+
+复核完成后，进入生成的 `profile/` 目录，按需要在终端运行下列命令。
+
+| 目的 | 命令 |
+| --- | --- |
+| 检查入口、文件和当前模式 | `python runtime.py check` |
+| 导出四个核心页面组成的提示词 | `python runtime.py prompt` |
+| 追加跨情境表现和个人经历 | `python runtime.py prompt --full` |
+| 保存为档案外的新文件，可加 `--full` | `python runtime.py prompt --out ../prompt.txt` |
+| 直接与本机模型私聊 | `python runtime.py chat --model MODEL` |
+| 允许虚构自己的日常生活 | `python runtime.py mode on` |
+| 回到依据现有资料的复刻模式 | `python runtime.py mode off` |
+| 检索六份人物和关系资料 | `python runtime.py search 图鉴` |
+| 找到一张获准使用的表情路径，不发送 | `python runtime.py pick 开心` |
+
+能读文件的助手只需以只读方式打开已复核的 `profile/` 目录，从 `AGENTS.md` 开始。只有系统提示词或角色卡输入框的平台，可粘贴导出的提示。外部平台不会自动感知本机开关变化，切换后要重新导出、替换旧提示并新建会话。
 
 ## 分步调用
 
@@ -15,7 +133,7 @@ python ../example-profile/runtime.py check
 
 `inspect` 只输出发送者和条数。`prepare` 给每条非空消息分配编号并分批。附加笔记的记录类型是 note。来源索引只保存在工作区，其中 CSV、TSV、JSON 标注记录位置，纯文本标注行号。`build` 读取分析对象、检查引用、回填实际对话、生成档案，拒绝覆盖现有目录或在工作区内部建档。
 
-真实任务由 Skill 根据 [提取协议](../skills/personafold/references/extract.md) 生成自己的 analysis.json。脚本也能调用本机服务。以下两步可以用来恢复一次中断的 `auto`，路径以 README 中的 my-profile 为例。
+真实任务由 Skill 根据 [提取协议](../skills/personafold/references/extract.md) 生成自己的 analysis.json。脚本也能调用本机服务。以下两步可以用来恢复一次中断的 `auto`，路径以上文的 my-profile 为例。
 
 ```sh
 python skills/personafold/scripts/personafold.py analyze --work ../my-profile/private --model MODEL --output ../my-profile/private/analysis.json
@@ -24,7 +142,7 @@ python skills/personafold/scripts/personafold.py build --work ../my-profile/priv
 
 已完成的批次保存在 private/extracts，模型名、端口、提示和本批材料一致时可复用。检查报错批次后再续跑。analysis.json 已有时不要重复运行 analyze，改用 build 或选择一个新输出名。换模型后缓存是否命中以模型名和端口为准，若后端同名换了权重，重新准备一个工作区。
 
-**不得将甲的 analysis.json 用于乙的工作区。** 记录号只在一次导入内有效。检查引用存在无法排除人为拿错文件。AI 的逐条结论仍需核对。复核中发现问题可修正 analysis.json，换新目录重建。新版本默认关闭生活推演。
+**不得将甲的 analysis.json 用于乙的工作区。** 记录号只在一次导入内有效。检查引用存在无法排除人为拿错文件。AI 的逐条结论仍需核对。复核中发现问题可修正 analysis.json，换新目录重建。重新建档时如需推演，请明确传入相应选项。
 
 ## 在程序里使用
 
