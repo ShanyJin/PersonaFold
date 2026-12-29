@@ -2,7 +2,9 @@
 
 English · [简体中文](README.zh-CN.md)　|　[User guide](docs/integration.en.md) · [Design notes](docs/design.en.md) · [MIT](LICENSE)
 
-PersonaFold is an open-source Agent Skill that turns a conversation between two people and optional notes into a Markdown profile. It helps an AI simulate how one of them talks to the other. You can take the profile with you when you change models.
+**Use PersonaFold in an agent tool that can read and write local files and run Python 3.10 or later.**
+
+This open-source Agent Skill turns a two-person chat and optional notes into a Markdown profile. It helps an agent simulate how one person talks to the other. When you change agents, take the whole folder with you.
 
 ## Which version of me would I give an AI?
 
@@ -37,11 +39,11 @@ You get to choose. With simulation off, the persona can still be delighted or hu
 
 ## Try it
 
-1. Copy the entire [personafold folder](skills/personafold) into your assistant's skills directory. In Codex, look for `~/.codex/skills/personafold/SKILL.md` after installation. The assistant needs local file access and Python 3.10 or newer.
-2. Start a new conversation, attach an authorized two-person chat and tell `$personafold` who to simulate and who they're talking to. A short biography helps, especially if it covers parts of their life that rarely come up in the chat.
-3. The assistant asks about life simulation and whether you'd like a prompt to paste into another AI. If it can't pause, it creates just the folder with simulation off and explains the options afterward. You can ask the assistant to change them later.
+1. Copy the entire [personafold folder](skills/personafold) into your agent's skills directory. In Codex, look for `~/.codex/skills/personafold/SKILL.md` after installation.
+2. Start a new session, attach an authorized two-person chat and tell `$personafold` who to simulate and who they're talking to. A short biography helps, especially if it covers parts of their life that rarely come up in the chat.
+3. The agent asks whether to enable life simulation and applies your answer. If it can't pause, it leaves simulation off and mentions the setting afterward. Ask the setup agent to change it at any time.
 
-Read the private review notes first. A file-aware AI starts at `AGENTS.md` inside the profile. Other hosts can use an exported prompt. After a mode change, start a new conversation and replace any prompt you copied elsewhere.
+Read the private review notes first. Open the generated `profile/` folder in your agent tool and point it to `AGENTS.md`. After a mode change, start a new conversation.
 
 Get permission from the people involved. A cloud assistant can see the material you give it. To try fictional data offline, run `python demo.py` from the repository root. No model is required.
 

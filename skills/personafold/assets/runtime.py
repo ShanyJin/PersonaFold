@@ -206,14 +206,9 @@ def main():
     commands.add_parser("mode").add_argument("value", choices=MODES)
     commands.add_parser("pick").add_argument("tag")
     commands.add_parser("search").add_argument("word")
-    for op in ("prompt", "chat"):
-        sub = commands.add_parser(op)
-        sub.add_argument("--full", action="store_true")
-        if op == "prompt":
-            sub.add_argument("--out", type=Path, help="Save to a new private UTF-8 file outside the profile")
-        if op == "chat":
-            sub.add_argument("--model", required=True)
-            sub.add_argument("--port", type=int, default=11434)
+    chat = commands.add_parser("chat", help="Test the profile with a local model")
+    chat.add_argument("--model", required=True)
+    chat.add_argument("--port", type=int, default=11434)
     args = cli.parse_args()
     if args.action == "search":
         rows = [f"{name}:{n}  {line}" for name in CORE + DETAILS
@@ -229,18 +224,8 @@ def main():
         _, mode, _, lang = snapshot(ROOT, True)
         read(ROOT, "media/INDEX.md")
         print("Profile OK.", rules(lang)[0][mode].splitlines()[0])
-    elif args.action == "prompt":
-        prompt = compose(snapshot(ROOT, args.full))
-        if args.out is None:
-            print(prompt)
-        else:
-            if args.out.resolve().is_relative_to(ROOT):
-                raise ValueError("Save the private prompt outside the profile")
-            with args.out.open("x", encoding="utf8", newline="\n") as f:
-                f.write(prompt + "\n")
-            print(f"Saved private prompt to {args.out}")
     else:
-        session = Session(full=args.full)
+        session = Session()
         print("AI simulation ·", rules(session.state[3])[0][session.state[1]].splitlines()[0], "· /quit to exit")
         try:
             while True:

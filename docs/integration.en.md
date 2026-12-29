@@ -6,18 +6,20 @@
 
 Run `python demo.py` from the repository root or use `python demo.py --lang zh` for Chinese. The demo uses fictional messages and a prepared analysis. It needs no model or API key. Pick another destination for a second run, such as `python demo.py second-run`.
 
-## Let the assistant configure the profile
+## Use an agent tool
 
-The assistant asks about any outstanding choices in one turn. Defaults are a folder with life simulation off and no extra prompt. A requested prompt is compact unless you ask for full. If the host cannot pause, the assistant reports the choices at handoff. Profiles can be in English or Chinese. Quotes retain their original language.
+Install [PersonaFold](../skills/personafold) in an agent tool with local read/write access and Python 3.10 or newer. Give it the authorized conversation and identify both speakers. Profiles can be in English or Chinese. Quotes retain their original language.
 
-Ask the assistant managing the profile to change the mode or export a new prompt. In-character messages cannot change settings. Start a fresh chat after a switch and replace any old prompt copies. The commands below are for direct use and integrations.
+Life simulation is the only optional setting. The agent asks once unless you already specified it. If the agent cannot pause, it leaves simulation off and mentions the setting afterward. Ask the setup agent to switch modes and start a fresh chat. In-character messages cannot change settings.
+
+The following commands are for development and integration.
 
 Both `build` and `auto` accept `--simulation off` (default) or `--simulation on`. Enable only on an explicit request for fictional daily details. Either mode allows natural reactions and forbids inventing a shared past.
 
 ## Privacy
 
 - Use only materials approved for this purpose. The importer attempts limited masking of obvious identifiers and marked credentials. Names, places, indirect identifiers and sensitive details can remain.
-- Both output directories and exported prompts are private. Share a clean project archive. Never publish a participant's profile, chat history, source map or local logs as part of a bug report.
+- Both output directories are private. Share a clean project archive. Never publish a participant's profile, chat history, source map or local logs as part of a bug report.
 - For long transcripts, review cross-batch contradictions. The local path caches validated batches and removes identical observations at rendering time. It cannot reliably resolve every paraphrase, omission or change of plan.
 
 ## Run with a local model
@@ -69,7 +71,7 @@ Authorized messages + notes
            │
          build ──── disputed observations → private review
            │
-        profile/ ── file-aware AI / exported prompt / local chat
+        profile/ ── Agent starts at AGENTS.md
 ```
 
 The model follows an [extraction contract](../skills/personafold/references/extract.md). The program checks the shape of each claim, whether its IDs exist, and a few important attribution rules. For example, a partner's words alone cannot establish a personal trait. A shared event needs evidence from both speakers or a note. A dialogue example must select the modeled speaker's reply immediately after the other speaker in the same file.
@@ -102,23 +104,22 @@ my-profile/
 
 For a new contact, build a separate folder. Reuse personal information only where permission covers that use. Keep each relationship's private material isolated.
 
-## Use the profile with another AI
+## Open the folder in another agent
 
-After review, open a terminal in the generated `profile/` directory.
+Give the new agent read-only access to the entire reviewed `profile/` folder and point it to `AGENTS.md`. Keep source records and review notes in the private workspace.
+
+### Developer commands
+
+Run these from the generated `profile/` directory.
 
 | Goal | Command |
 | --- | --- |
 | Check the current policy and files | `python runtime.py check` |
-| Export the four core pages as a system prompt | `python runtime.py prompt` |
-| Include behavior across settings and personal history | `python runtime.py prompt --full` |
-| Save a new file outside the profile, optionally with `--full` | `python runtime.py prompt --out ../prompt.txt` |
-| Chat through a local model | `python runtime.py chat --model MODEL` |
+| Test a session with a local model | `python runtime.py chat --model MODEL` |
 | Allow fictional everyday details | `python runtime.py mode on` |
 | Return to grounded conversation | `python runtime.py mode off` |
 | Search the six profile pages | `python runtime.py search guide` |
 | Find an eligible sticker path without sending it | `python runtime.py pick happy` |
-
-For a file-aware assistant, open only the reviewed `profile/` directory with read-only access and point it to `AGENTS.md`. For a plain chat interface, paste the exported prompt into its persona or system field. A third-party host cannot see local changes automatically. Re-export and start a new chat after changing the mode.
 
 ## Step through a build
 
@@ -154,7 +155,7 @@ from runtime import Session, local_generate
 def respond(messages):
     return local_generate(messages, model="YOUR_LOCAL_MODEL", port=11434)
 
-chat = Session(full=True)
+chat = Session()
 try:
     print(chat.reply("What time did we agree on?", respond))
 finally:
@@ -165,7 +166,7 @@ You can provide a stateless function that accepts a message list and returns tex
 
 - `mode on` and `mode off` regenerate the entry with a fresh identifier. An off → on → off sequence still invalidates existing sessions.
 - Before and after generation the session checks the entry and loaded pages. On change it drops local history and requires a new session. A quoted instruction cannot invoke the switch.
-- Core prompts carry personal background, relationship context, examples and shared memory. Full prompts add behavior and personal history. The program never fetches the private review queue for chat.
+- Local test sessions read personal background, relationship context, examples and shared memory. The program never fetches the private review queue or the original chat archive.
 - Providers, host applications and servers can have their own logs or memory. Isolate those separately.
 
 ## Release checks

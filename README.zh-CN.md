@@ -2,7 +2,9 @@
 
 [English](README.md) · 简体中文　|　[使用指南](docs/integration.md) · [设计原理](docs/design.md) · [MIT](LICENSE)
 
-PersonaFold 是一个开源的 Agent Skill。你把两个人的聊天记录和一些补充资料交给 AI，它会整理出一份 Markdown 档案，用来模拟其中一个人和另一个人说话的样子。换个 AI，这份档案还能接着用。
+**请在能读写本地文件、运行 Python 3.10 或更高版本的 Agent 工具里使用 PersonaFold。**
+
+把两个人的聊天记录和补充资料交给 Agent，这个开源 Skill 会整理出一份 Markdown 档案，用来模拟其中一方跟另一方说话的样子。换个 Agent，整个档案文件夹可以一起带走。
 
 ## 我到底该把哪一个自己交给 AI？
 
@@ -37,11 +39,11 @@ PersonaFold 是一个开源的 Agent Skill。你把两个人的聊天记录和�
 
 ## 怎么用
 
-1. 将 [personafold 文件夹](skills/personafold) 整个放进助手的技能目录。以 Codex 为例，安装后应有 `~/.codex/skills/personafold/SKILL.md`。助手需要能读写本地文件、运行 Python 3.10 或更新版本。
+1. 将 [personafold 文件夹](skills/personafold) 整个放进 Agent 的技能目录。以 Codex 为例，安装后应有 `~/.codex/skills/personafold/SKILL.md`。
 2. 新开会话，提供获准使用的双人聊天，告诉 `$personafold` 要模拟谁、在跟谁说话。如果愿意，再写一小段你了解的生平，尤其是这份聊天里看不到的那一面。
-3. 助手会问你是否开启生活推演、是否需要一份可以粘贴到其他 AI 的提示词。不能中途提问时，默认关闭推演，只生成档案，交付时再提醒你。以后直接请建档助手帮你改就行。
+3. Agent 会问你要不要开启生活推演，并按你的回答设置。如果没法中途提问，默认关闭，建好档案后再提醒你。以后想改，直接跟建档的 Agent 说就行。
 
-用之前看一眼私人复核单。能读文件的 AI 从档案里的 `AGENTS.md` 开始读，其他 AI 可以用导出的提示词。切换推演后请新开对话，外部平台上的旧提示词也要换掉。
+看过私人复核单后，在 Agent 工具里打开生成的 `profile/` 文件夹，让它从 `AGENTS.md` 开始读。切换推演后请新开对话。
 
 请先征得相关人的同意。云端助手能看到你交给它的资料。如果想先试试，在仓库根目录运行 `python demo.py --lang zh`，用的是虚构数据，无需联网或模型。
 

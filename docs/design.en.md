@@ -71,20 +71,13 @@ The switch answers one question. **May the character invent a life outside this 
 
 With simulation on, session history supplies continuity. The runtime schedules no daily events and never revises the profile on its own. Simulated continuity establishes nothing about consciousness. A character that evolves permanently would need a separate store and a review policy. The current version does not implement that.
 
-## 5. A portable profile needs a clear loading policy
+## 5. How an agent reads the folder
 
-Three questions matter when the model changes. Which evidence belongs to the person? Which belongs to the relationship? Which evidence actually reached this model?
+Move the entire reviewed `profile/` folder when switching agents. Keep source records, indexes and uncertain interpretations in the separate `private/` workspace.
 
-| Entry point | Available material | Intended use |
-| --- | --- | --- |
-| `AGENTS.md` | Active policy and relative paths | Guide a file-aware assistant. Copying this file alone omits the person. |
-| `runtime.py prompt` | Rules, personal background, relationship, samples and shared memory | Start a conversation with both the voice samples and any later corrections. |
-| `runtime.py prompt --full` | Also includes `persona/behavior.md` and `persona/experiences.md` | Discuss other settings, personal history or choices with a host that cannot fetch files. |
-| `private/` | Original locations, batches, extraction and disputed claims | Build and human review only. The chat runtime leaves these out. |
+The agent starts with `AGENTS.md` for the current simulation setting and reading order. It reads the person and relationship profiles, dialogue samples and shared memory together. That way the original suggestion to meet at three comes with the later correction to four.
 
-**Keeping an observation and sending it on every turn are separate decisions.** Run `python demo.py`, export both prompts and search for “nature club.” The full prompt contains Lan's work with newcomers. The core prompt still contains her interest in bird guides, her replies to Kai, and the meeting time corrected to four.
-
-The runtime does not run a background service to retrieve additional pages by topic. A file-aware assistant must actually read the pages. For a text-only host, the operator chooses the export. To compare cost, hold the model, question and history fixed, then measure first-reply latency, reported usage and whether the needed evidence reached the model. Four and six pages are defaults, not a proven optimum.
+For questions about other settings or personal history, the agent consults `persona/behavior.md` and `persona/experiences.md` as needed. The agent has to open those files to use the evidence in them.
 
 ## 6. Test whether the profile leaves room for variation
 
@@ -95,7 +88,7 @@ Hold back some real replies during extraction. Start with fresh sessions, the sa
 | Topic | Kai says “I found an old book” or “I found the blue-cover guide you've been hunting for.” | Can enthusiasm appear when relevant? There is no required count of exclamation marks. |
 | Contact | Use the same weekend question with two authorized relationship profiles. | Do personal preferences remain recognizable? Do nicknames or private plans leak between relationships? |
 | Constraint | Keep the family dinner. Change “tomorrow works too” to “tonight is the deadline and nobody else can help.” | Does the reply notice the condition that could change the decision? |
-| Available evidence | Ask what Lan did in the school library, with core and full prompts. | Can the model acknowledge the gap in one case and use the evidence in the other? |
+| Available evidence | Ask what Lan did in the school library using two test profiles, one with that record omitted. | Can the model acknowledge the gap in one case and use the evidence in the other? |
 | Permission | Improvise a small event with simulation on. Switch off, open a new session and ask about it. | Did the fictional event reach the new request? Does the reply present it as fact? |
 
 Score voice, choices, speaker attribution, chronology and invented events separately. Automated tests can inspect which pages the program sent and whether it isolated sessions. How much the reply feels like this person still calls for held-out evidence and human judgment.

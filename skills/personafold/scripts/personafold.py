@@ -256,10 +256,10 @@ def build(args):
     mode = runtime.rules(lang)[0][args.simulation].splitlines()[0]
     if lang == "zh":
         print(f"档案 {args.out}　{mode}　复核单 {review_path}")
-        print("可以请 PersonaFold 助手开关生活推演，或另存精简版、完整版提示词。")
+        print("请在 Agent 工具中打开档案文件夹，从 AGENTS.md 开始读取。可直接请建档的 Agent 开关生活推演。")
     else:
         print(f"Created {args.out}. {mode}. Review: {review_path}")
-        print("Ask the PersonaFold assistant to switch life simulation or save a compact or full prompt.")
+        print("Open the profile folder in an agent tool and start with AGENTS.md. Ask the setup agent to change life simulation.")
 
 
 def simulation_option(parser):
