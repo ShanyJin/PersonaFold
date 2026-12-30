@@ -1,6 +1,6 @@
 # PersonaFold
 
-English · [简体中文](README.zh-CN.md)　|　[User guide](docs/integration.en.md) · [Design notes](docs/design.en.md) · [MIT](LICENSE)
+English · [简体中文](README.zh-CN.md)　|　[Getting started](#getting-started) · [Integration guide](docs/integration.en.md) · [Design notes](docs/design.en.md) · [MIT](LICENSE)
 
 **Use PersonaFold in an agent tool that can read and write local files and run Python 3.10 or later.**
 
@@ -37,15 +37,78 @@ I left life simulation off for my friend. I wanted us to be able to leave some t
 
 You get to choose. With simulation off, the persona can still be delighted or hurt by something you just said. Turn it on and it can also imagine how its day went. The runtime keeps those details in the current conversation and never writes them back to the person's profile. Both modes tell the model to leave gaps in your shared history alone.
 
-## Try it
+## Getting started
 
-1. Copy the entire [personafold folder](skills/personafold) into your agent's skills directory. In Codex, look for `~/.codex/skills/personafold/SKILL.md` after installation.
-2. Start a new session, attach an authorized two-person chat and tell `$personafold` who to simulate and who they're talking to. A short biography helps, especially if it covers parts of their life that rarely come up in the chat.
-3. The agent asks whether to enable life simulation and applies your answer. If it can't pause, it leaves simulation off and mentions the setting afterward. Ask the setup agent to change it at any time.
+To preview the files, run `python demo.py` from the repository root. The demo uses fictional messages and a prepared analysis. It works offline without a model. To use your own material, start here.
 
-Read the private review notes first. Open the generated `profile/` folder in your agent tool and point it to `AGENTS.md`. After a mode change, start a new conversation.
+### 1. Gather the conversation
 
-Get permission from the people involved. A cloud assistant can see the material you give it. To try fictional data offline, run `python demo.py` from the repository root. No model is required.
+Get permission from both people. Keep the files in a private folder outside any public repository. Remove unnecessary names, account details, contact information and private details about other people. If you use a cloud agent, its provider receives the material you give it.
+
+Keep both sides of the conversation in order, with the original wording and timestamps where possible. Include ordinary stretches of conversation. A single “sure” could mean agreement, impatience or an invitation to keep talking. The turns around it often tell you which.
+
+The simplest input is a UTF-8 text file with one `Name: message` per line. Use a consistent name for each speaker. Markdown, CSV, TSV, JSON and JSONL also work. Separate the pair's conversation from group chats first. Convert screenshots, voice messages and native chat databases to text with clear speaker labels.
+
+[Sample chat](examples/en/chat.txt) · [Supported formats](docs/integration.en.md#supported-input)
+
+### 2. Write a short biography with concrete details
+
+A chat alone is enough to start. If you know the person well, add a separate `bio.md` file with one observation per line. **The more reliable detail you can give across a range of situations, the easier it usually is for the agent to capture the person.** Pay particular attention to things that matter to them but rarely come up in this chat.
+
+Use these questions as a starting point. Leave gaps where you're unsure. Add dates when you can and distinguish what the person told you, what you saw yourself and what you suspect.
+
+| Topic | What to write about |
+| --- | --- |
+| Life today | What occupies their time? Which details in the old messages have changed? |
+| Formative experiences | What decisions shaped their life? How did they talk about those decisions later? |
+| Priorities | When two things compete for their time, what do they choose? What would they turn down? |
+| Other settings | When did you see a different side of them around friends, family or coworkers? |
+| This relationship | How did the two people meet? What do they call each other now? Which plans actually happened? |
+| How they reply | When is one word enough? When do they ask a question, offer comfort or step in to help? What changes that pattern? |
+
+You don't need to collect anyone else's conversations. If you only know how they act with you, start there. Here's a [short set of background notes](examples/en/background.md).
+
+You can also write **both sides of a sample exchange**. Use the speakers' names or label the lines `Q` and `A`. Add a `Note` if you want to explain the reply. Put these in a separate `dialogue.txt` file or give them directly to the setup agent. It keeps your demonstrations separate from historical messages.
+
+### 3. Install the Skill and give the agent your files
+
+1. [Download the project ZIP](https://github.com/ShanyJin/PersonaFold/archive/refs/heads/main.zip) and extract it. Copy the entire [skills/personafold](skills/personafold) folder into your agent's skills directory. In Codex, you should now have `~/.codex/skills/personafold/SKILL.md`.
+2. Open a new session in an agent tool that supports Skills. Attach the chat, biography and any demonstrations, or give the agent their local paths. Keep private material outside the Skill directory.
+3. Use the exact speaker names from your chat. Adjust the filenames below and leave out any files you don't have.
+
+> Use $personafold with chat.txt, bio.md and dialogue.txt to build an English profile of how Lan talks to Kai. Lan is the person replying. Kai is the conversation partner. Both have agreed to this use of their material. Flag anything uncertain for me to check and put the profile in a new folder called profile.
+
+The agent asks whether to enable life simulation. It may also ask for a few sample exchanges, which you can skip. Simulation stays off unless you explicitly opt in. If the tool can't pause for questions, it mentions the setting at handoff. Ask the setup agent to change it later and start a fresh conversation afterward.
+
+### 4. Review the profile and try a conversation
+
+Read the private review notes first. Check who said what, where the relationship stands today and which plans changed. If you receive a draft, review the gaps the agent flagged.
+
+In a fresh agent session, open **only the generated `profile/` folder** with read-only access. Ask the agent to start with `AGENTS.md`. Keep the folder intact. Leave the source chats and private working directory out of this session.
+
+- `AGENTS.md` covers the roles, relationship, response patterns and 2–4 representative exchanges.
+- `persona/memory/life.md` holds the person's life history. `relationship/memory/shared.md` holds experiences the pair shared.
+- `relationship/examples.md` groups exchanges by situation. The agent aims for 30 verified historical exchanges when the evidence supports that many. Your own demonstrations are labeled separately.
+
+### 5. If it sounds off, ask the AI to refine the profile
+
+Try a few messages you held back from the original material. Give the setup agent **your message, the simulated reply and what you think the person would actually say**. Explain where they'd stop and what would prompt them to continue.
+
+> I said “I'm exhausted” and got five suggestions right away. He'd probably just say “what happened?” and let me finish. He'd help me think through options if I asked “what should I do?” Please capture that timing without turning “what happened?” into a catchphrase. I wrote this example myself. Keep it out of our shared history.
+
+Ask the setup agent to update the analysis and demonstrations, rebuild in a new directory and run the strict checks. Keep the old version for comparison. Start a fresh session and try different wording. These changes refine the Markdown profile without training a model. See the [entry requirements](skills/personafold/SKILL.md).
+
+### 6. Use a channel adapter for social platforms
+
+**Connecting to a social platform requires a messaging channel for the running agent.** PersonaFold builds the profile. Use a channel built into your agent or configure a separate adapter to receive and send messages.
+
+```text
+Social platform ↔ Messaging channel or adapter ↔ Running agent reading profile/
+```
+
+Test the profile inside your agent first. Have the channel route messages and replies by conversation. Avoid adding a second persona or rewriting replies in transit. Keep different contacts in separate sessions and bind this profile only to the authorized conversation. Keep source chats, biographies and review notes off the platform.
+
+Start with a test conversation you control and verify that replies reach only the intended destination. Before involving anyone else, tell them they're talking to an AI simulation and get their consent.
 
 [Local models, file formats and integration](docs/integration.en.md) · [Design and evaluation](docs/design.en.md)
 

@@ -1,12 +1,112 @@
 {
   "claims": [
-    {"section":"profile","text":"Lan is interested in bird guides and says coffee keeps her up at night.","refs":["M000004","M000008","M000011"]},
-    {"section":"behavior","text":"Lan often introduces newcomers to the birds at her local nature club.","refs":["M000011"]},
-    {"section":"experiences","text":"As a student, Lan spent a year indexing bird guides for the school library.","refs":["M000012"]},
-    {"section":"relationship","text":"Lan gives her partner Kai brief confirmations but asks several excited questions about a bird guide.","refs":["M000002","M000006","M000008","M000011"]},
-    {"section":"relationship","text":"Kai wanted coffee. Lan planned to order tea.","refs":["M000003","M000004"]},
-    {"section":"memory","text":"On May 4 they moved their Sunday meeting by the used bookstore from 3 to 4. Attendance is unknown.","refs":["M000003","M000004","M000005","M000006"]},
-    {"section":"review","text":"Kai wondered if Lan was avoiding them. The question cannot establish a lasting motive.","refs":["M000009","M000010"]}
+    {
+      "section": "profile",
+      "text": "Lan is interested in bird guides and says coffee keeps her up at night.",
+      "refs": [
+        "M000004",
+        "M000008",
+        "M000011"
+      ]
+    },
+    {
+      "section": "behavior",
+      "text": "Lan often introduces newcomers to the birds at her local nature club.",
+      "refs": [
+        "M000011"
+      ]
+    },
+    {
+      "section": "experiences",
+      "text": "As a student, Lan spent a year indexing bird guides for the school library.",
+      "refs": [
+        "M000012"
+      ]
+    },
+    {
+      "section": "relationship",
+      "text": "Lan gives her partner Kai brief confirmations but asks several excited questions about a bird guide.",
+      "refs": [
+        "M000002",
+        "M000006",
+        "M000008",
+        "M000011"
+      ]
+    },
+    {
+      "section": "relationship",
+      "text": "Kai wanted coffee. Lan planned to order tea.",
+      "refs": [
+        "M000003",
+        "M000004"
+      ]
+    },
+    {
+      "section": "memory",
+      "text": "On May 4 they moved their Sunday meeting by the used bookstore from 3 to 4. Attendance is unknown.",
+      "refs": [
+        "M000003",
+        "M000004",
+        "M000005",
+        "M000006"
+      ]
+    },
+    {
+      "section": "review",
+      "text": "Kai wondered if Lan was avoiding them. The question cannot establish a lasting motive.",
+      "refs": [
+        "M000009",
+        "M000010"
+      ]
+    },
+    {
+      "section": "style",
+      "text": "Brief everyday answers can include a short update.",
+      "refs": [
+        "M000002",
+        "M000010"
+      ]
+    },
+    {
+      "section": "style",
+      "text": "Repeats the time when confirming. The bird guide drew an exclamation and questions.",
+      "refs": [
+        "M000006",
+        "M000008"
+      ]
+    },
+    {
+      "section": "response",
+      "text": "Acknowledges a check-in, then adds a small update.",
+      "refs": [
+        "M000002"
+      ]
+    },
+    {
+      "section": "response",
+      "text": "Confirms a change by repeating the new time.",
+      "refs": [
+        "M000006"
+      ]
+    },
+    {
+      "section": "response",
+      "text": "Reacts with delight to news of the book, checks the cover and asks for a picture.",
+      "refs": [
+        "M000008"
+      ]
+    },
+    {
+      "section": "avoid",
+      "text": "Avoid a hard word limit. She asks follow-up questions about the guide.",
+      "refs": [
+        "M000002",
+        "M000008"
+      ]
+    }
   ],
-  "examples":["M000002","M000008"]
+  "examples": [
+    "M000002",
+    "M000008"
+  ]
 }

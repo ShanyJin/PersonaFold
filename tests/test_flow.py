@@ -58,6 +58,7 @@ class Flow(unittest.TestCase):
                 self.cli("--lang", language, dest, script=ROOT / "demo.py")
                 tool = dest / "profile/runtime.py"
                 self.assertIn(title, (tool.parent / "relationship/examples.md").read_text(encoding="utf8"))
+                self.cli("check","--strict",script=tool)
                 for mode in ("on", "off"):
                     self.cli("mode", mode, script=tool)
                     status = mode if language == "en" else {"on": "开", "off": "关"}[mode]
@@ -93,6 +94,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(set(self.root.iterdir()), {chat, self.work, self.out})
         tool = self.out / "runtime.py"
         self.assertIn("Life simulation: off", self.cli("check", script=tool))
+        self.cli("check","--strict",script=tool,fail=True)
         self.assertNotIn("prompt", self.cli("--help", script=tool))
         dest = self.root / "copy.txt"
         self.cli("prompt", "--out", dest, script=tool, fail=True)
@@ -116,6 +118,94 @@ class Flow(unittest.TestCase):
         self.cli("mode", "off", script=tool)
         self.assertIn("生活推演：关", self.cli("check", script=tool))
         self.assertEqual(pages, runtime.snapshot(self.out, True)[2])
+
+    def test_user_writes_both_sides(self):
+        notes = write(self.root/"dialogue.txt", "秋禾：岚\n岚：怎么\n\n问：晚饭？\n答：还没想好\n说明：这是范文\n")
+        self.cli("prepare", *self.args, "--work", self.work)
+        self.cli("build", "--work", self.work, "--out", self.out, "--analysis", EX/"analysis.json",
+                 "--dialogue", notes)
+        tool = self.out/"runtime.py"
+        entry = self.out/"AGENTS.md"
+        edited = entry.read_text(encoding="utf8").replace("### 用户示范", "额外的手工校正\n\n### 用户示范")
+        write(entry, edited)
+        for mode in ("on","off"):
+            self.cli("mode", mode, script=tool)
+            self.cli("check", script=tool)
+            now = entry.read_text(encoding="utf8")
+            self.assertEqual(runtime.body_of(edited),runtime.body_of(now))
+            for page in [now, runtime.read(self.out, "relationship/examples.md")]:
+                self.assertIn("D01)　怎么\n", page)
+                self.assertIn("还没想好",page)
+            for name in ("persona/memory/life.md", "relationship/memory/shared.md"):
+                self.assertNotIn("还没想好",runtime.read(self.out, name))
+        self.assertIn("岚",now)
+        self.assertIn("秋禾",now)
+        self.assertIn("改到四点",now)
+        self.assertNotIn("秋禾曾问",now)
+
+    def test_missing_turn_is_not_invented(self):
+        for raw in ("问：晚饭", "答：不知道", "问：你在吗\n问：你吃了吗"):
+            with self.assertRaises(ValueError):
+                tf.read_dialogue(write(self.root/"question.txt", raw), "Self","Peer")
+
+    def test_strict_requires_reply_logic_and_keeps_detailed_evidence(self):
+        tool = self.built()
+        self.cli("check","--strict",script=tool)
+        page = self.out/"AGENTS.md"
+        original = runtime.read(self.out,"AGENTS.md")
+        write(page, original.replace("## 遇到这些话，通常怎么接", "## 其他"))
+        self.cli("check", "--strict", script=tool, fail=True)
+        self.assertIn("封面",runtime.read(self.out,"relationship/profile.md"))
+
+    def test_30_distinct_pairs_and_separate_demonstration(self):
+        # Duplicate turns have different source IDs but count only once.
+        chat = write(self.root / "many.txt", "".join(
+            f"甲：问题{i}\n乙：回答{i}\n" for i in [0] + list(range(33))))
+        demos = write(self.root / "pairs.txt", "问：乙\n答：怎么\n")
+        self.cli("prepare", chat, "--person", "乙", "--partner", "甲",
+                 "--lang", "zh", "--work", self.work)
+        ids = [f"M{n:06d}" for n in range(2,69,2)]
+        data = {"claims": [], "examples": ids, "example_topics": {
+            mid: ("问候" if i % 2 else "聊天") for i, mid in enumerate(ids)}}
+        a = write(self.work / "analysis.json", json.dumps(data))
+        self.cli("build", "--work", self.work, "--analysis", a, "--out", self.out, "--dialogue", demos)
+        text = runtime.read(self.out, "relationship/examples.md")
+        self.assertEqual(text.count("> 本人 (M"), 30)
+        self.assertEqual(text.count("> 本人 (D"), 1)
+        self.assertEqual(text.count("### 聊天"), 1)
+        self.assertIn("回答29", text)
+        self.assertNotIn("回答30", text)
+        self.assertEqual(runtime.read(self.out, "AGENTS.md").count("> 本人 (M"), 2)
+        self.assertNotIn("回答29", runtime.compose(runtime.snapshot(self.out)))
+        self.assertIn("回答29", runtime.compose(runtime.snapshot(self.out, True)))
+
+    def test_one_relationship_is_enough_without_fabricated_traits(self):
+        self.cli("prepare", *self.args, "--work", self.work)
+        self.analysis["claims"] = [c for c in self.analysis["claims"]
+                                   if c["section"] not in {"behavior", "profile"}]
+        a = write(self.work / "analysis.json", json.dumps(self.analysis))
+        self.cli("build", "--analysis", a, "--work", self.work, "--out", self.out)
+        tool = self.out / "runtime.py"
+        self.cli("check","--strict",script=tool)
+        pages = runtime.snapshot(self.out, True)[2]
+        self.assertIn("图书室",pages["persona/memory/life.md"])
+        self.assertIn("改到四点",pages["relationship/memory/shared.md"])
+        self.assertNotIn("自然观察队",str(pages))
+        self.assertIn("其他场合缺少依据",pages["AGENTS.md"])
+        self.assertEqual(runtime.snapshot(self.out)[1], "off")
+        self.assertEqual(pages["relationship/examples.md"].count("> 本人 (M"),2)
+
+    def test_runtime_uses_only_the_selected_life_policy(self):
+        tool = self.built()
+        first = runtime.snapshot(self.out)
+        self.assertIn(runtime.MODES_ZH["off"], runtime.compose(first))
+        self.assertNotIn(runtime.MODES_ZH["on"], runtime.compose(first))
+        self.cli("mode","on",script=tool)
+        second = runtime.snapshot(self.out)
+        self.assertEqual(first[2], second[2])
+        self.assertIn(runtime.MODES_ZH["on"], runtime.compose(second))
+        self.assertNotIn(runtime.MODES_ZH["off"], runtime.compose(second))
+        self.assertNotEqual(first[0], second[0])
 
     def test_formats(self):
         for ext, text in (
@@ -164,10 +254,11 @@ class Flow(unittest.TestCase):
         a = write(self.work/"analysis.json",json.dumps(self.analysis))
         self.cli("build","--work",self.work,"--out",self.out,"--analysis",a)
         pages = runtime.snapshot(self.out)[2]
-        self.assertIn("三点行", pages["relationship/examples.md"])
-        self.assertIn("改到四点", pages["relationship/memory.md"])
-        self.assertNotIn("图书室", str(pages))
-        self.assertIn("图书室", runtime.read(self.out, "persona/experiences.md"))
+        self.assertNotIn("relationship/examples.md", pages)
+        self.assertIn("三点行", pages["AGENTS.md"])
+        self.assertIn("改到四点", pages["relationship/memory/shared.md"])
+        self.assertIn("图书室", pages["AGENTS.md"])
+        self.assertIn("图书室", runtime.read(self.out, "persona/memory/life.md"))
         everything = "".join(f.read_text(encoding="utf8") for f in self.out.rglob("*") if f.is_file())
         self.assertNotIn("秋禾曾问",everything)
         self.assertNotIn(str(self.root), everything)
@@ -178,9 +269,11 @@ class Flow(unittest.TestCase):
 
     def test_corrupt_entry(self):
         tool = self.built()
+        original = runtime.read(self.out,"AGENTS.md")
         write(self.out/"AGENTS.md", "生活推演：开")
         self.cli("check",script=tool,fail=True)
-        self.cli("mode","off",script=tool)
+        self.cli("mode","off",script=tool,fail=True)
+        write(self.out/"AGENTS.md",original)
         self.cli("check",script=tool)
 
     def test_media_and_search(self):
@@ -197,7 +290,7 @@ class Flow(unittest.TestCase):
 
     def test_session_boundary(self):
         tool = self.built()
-        self.assertNotIn("允许按需即兴",runtime.read(self.out, "AGENTS.md"))
+        self.assertEqual(runtime.snapshot(self.out)[1],"off")
         self.cli("mode","on",script=tool)
         before={p:p.read_bytes() for p in self.out.rglob("*.md")}
         chat=runtime.Session(self.out)

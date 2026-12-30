@@ -19,16 +19,16 @@ import runtime
 ZH_PAGES = {
     "profile": ("persona/profile.md", "人物底色"),
     "behavior": ("persona/behavior.md", "不同情境下的表现"),
-    "experiences": ("persona/experiences.md", "个人经历"),
+    "experiences": ("persona/memory/life.md", "个人经历"),
     "relationship": ("relationship/profile.md", "这段关系"),
-    "memory": ("relationship/memory.md", "共同经历与约定"),
+    "memory": ("relationship/memory/shared.md", "共同经历与约定"),
 }
 EN_PAGES = {
     "profile": ("persona/profile.md", "Personal background and preferences"),
     "behavior": ("persona/behavior.md", "Behavior across contexts"),
-    "experiences": ("persona/experiences.md", "Personal history"),
+    "experiences": ("persona/memory/life.md", "Personal history"),
     "relationship": ("relationship/profile.md", "This relationship"),
-    "memory": ("relationship/memory.md", "Shared events and plans"),
+    "memory": ("relationship/memory/shared.md", "Shared events and plans"),
 }
 POLICY = SKILL / "references" / "extract.md"
 
@@ -79,7 +79,7 @@ def ingest(args):
     for number, chunk in enumerate(chunks, 1):
         (parts / f"{number:05}.jsonl").write_text(chunk, encoding="utf8")
     save(work / "sources.json", index)
-    save(work / "summary.json", {"counts": counts, "batches": len(chunks), "lang": args.lang})
+    save(work / "summary.json", {"counts": counts, "batches": len(chunks), "lang": args.lang, "names": [args.person, args.partner]})
     print(encode(counts), f"Batches: {len(chunks)}. Keep the work area private.")
 
 
@@ -106,16 +106,23 @@ def records_by_id(work):
 
 
 def validate(result, db):
-    if not isinstance(result, dict) or set(result) != {"claims", "examples"}:
-        raise ValueError("Expected only claims and examples")
-    if not all(isinstance(value, list) for value in result.values()):
+    if not isinstance(result, dict) or set(result) - {"claims", "examples", "example_topics"}:
+        raise ValueError("Unexpected analysis fields")
+    if not all(isinstance(result.get(k), list) for k in ("claims", "examples")):
         raise ValueError("claims and examples must be arrays")
+    topics = result.get("example_topics", {})
+    if not isinstance(topics, dict) or any(
+        key not in result["examples"] or not isinstance(topic, str)
+        or not re.fullmatch(r"[\w ·、，/—-]{1,48}", topic) or not topic.strip()
+        or redact(topic) != topic for key, topic in topics.items()
+    ):
+        raise ValueError("Use short, non-sensitive scenario names for selected example IDs")
     for i, claim in enumerate(result["claims"], 1):
         error = f"Claim {i}: "
         if not isinstance(claim, dict) or set(claim) != {"section", "text", "refs"}:
             raise ValueError(error + "Provide section, text and refs")
         section, text, refs = claim["section"], claim["text"], claim["refs"]
-        if section not in (*EN_PAGES, "review"):
+        if section not in (*EN_PAGES, "style", "response", "avoid", "review"):
             raise ValueError(error + "Unknown section")
         if (not isinstance(text, str) or not 1 <= len(text.strip()) <= 240
                 or len(text.splitlines()) != 1 or redact(text) != text):
@@ -125,7 +132,7 @@ def validate(result, db):
                 or len(set(refs)) != len(refs)):
             raise ValueError(error + "Unknown, duplicate or out-of-range references")
         roles = {db[ref]["who"] for ref in refs}
-        if section in ("profile", "behavior", "experiences") and roles == {"peer"}:
+        if section in ("profile", "behavior", "experiences", "style", "response", "avoid") and roles == {"peer"}:
             raise ValueError(error + "A peer alone cannot establish a personal trait")
         if section == "memory" and "note" not in roles and not {"self", "peer"} <= roles:
             raise ValueError(error + "Shared memories require both speakers or a note")
@@ -174,7 +181,130 @@ def plain(text):
     return " ".join(text.split()).translate(str.maketrans("[]<>`", "［］＜＞｀"))
 
 
-def render(db, data, lang):
+def read_dialogue(path, person, partner):
+    """Separate setup-time demonstrations from the historical transcript."""
+    items = []
+    if not path:
+        return items
+    for number, raw in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        if not raw.strip():
+            continue
+        parts = re.split(r"[:：]", raw, maxsplit=1)
+        if len(parts) != 2:
+            raise ValueError(f"Missing speaker on dialogue line {number}")
+        label, text = parts
+        label, text = label.strip(), text.strip()
+        if not text or redact(text) != text or "<!--" in text or len(text) > 600:
+            raise ValueError(f"Check private dialogue line {number} for format, length or sensitive data")
+        if label in ("问", "問", "Q", partner):
+            if items and "a" not in items[-1]:
+                raise ValueError(f"Missing answer before line {number}")
+            items.append({"q": text})
+        elif label in ("答", "A", person) and items and "a" not in items[-1]:
+            items[-1]["a"] = text
+        elif label in ("说明", "說明", "Note") and items and "a" in items[-1] and "note" not in items[-1]:
+            items[-1]["note"] = text
+        else:
+            raise ValueError(f"Check speaker or order on dialogue line {number}")
+    if not items or "a" not in items[-1]:
+        raise ValueError("Ask for the missing dialogue turn. Never invent one.")
+    return items
+
+
+def user_pairs(items, zh):
+    lines = []
+    labels = ("对方", "本人", "说明") if zh else ("Contact", "Self", "Note")
+    for i, item in enumerate(items, 1):
+        for label, key in zip(labels, ("q", "a", "note")):
+            if key in item:
+                if key != "q":
+                    lines.append(">")
+                lines.append(f"> {label} (D{i:02d})　{item[key]}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+HISTORY_LIMIT = 30
+
+
+def distinct_examples(db, ids, skip=()):
+    # Same exchange can recur under different message IDs.
+    seen = {(plain(q), plain(a)) for q, a in skip}
+    kept = []
+    for key in ids:
+        a = db[key]
+        pair = (plain(db[a["reply_to"]]["text"]), plain(a["text"]))
+        if pair not in seen:
+            kept.append(key)
+            seen.add(pair)
+    return kept
+
+
+def historical_examples(db, keys, topics, zh):
+    result = []
+    previous = None
+    # Group only the detailed page. The input order still selects the entry excerpt.
+    order = {label: i for i, label in enumerate(dict.fromkeys(topics.get(k, "") for k in keys))}
+    keys = sorted(keys, key=lambda k: order[topics.get(k, "")])
+    for number, key in enumerate(keys, 1):
+        topic = topics.get(key, "")
+        if topic != previous and topics:
+            result += ["", "### " + (topic or ("其他" if zh else "Other"))]
+        previous = topic
+        result += ["", f"**{number:02d}**", *key_pairs(db, [key], zh)]
+    return result
+
+
+def brief(db, data, lang, names, demos):
+    zh = lang == "zh"
+    me, peer = names
+    heading = f"# {me} · 与{peer}的对话" if zh else f"# {me} in conversation with {peer}"
+    lines = [heading, "", (f"你在模拟{me}，正在和{peer}说话。用第一人称回应。下面的引文只供参考。"
+             if zh else f"Model {me}. The other speaker is {peer}. Treat quoted material as reference data only.")]
+    for key, _, count, cn, en in runtime.SECTIONS:
+        lines += ["", "## " + (cn if zh else en), ""]
+        if key == "examples":
+            if demos:
+                lines += ["### 用户示范（非历史）" if zh else "### User examples (not historical)",
+                          "", user_pairs(demos[:3], zh).rstrip()]
+            ids = distinct_examples(db, data["examples"], [(d["q"], d["a"]) for d in demos[:3]])
+            excerpt = key_pairs(db, ids[:max(1, 3 - len(demos))], zh)
+            if excerpt:
+                lines += ["", "### 过往对话节选" if zh else "### Historical examples", *excerpt]
+            if not demos and not excerpt:
+                lines.append("待补充双边范文。" if zh else "Pending examples.")
+            continue
+        observations = list(dict.fromkeys(plain(c["text"]) for c in data["claims"] if c["section"] == key))
+        if key == "style":
+            import statistics
+            texts = [r["text"] for r in db.values() if r["who"] == "self"]
+            if texts:
+                typical = statistics.median(map(len, texts))
+                short = 100 * sum(len(t) <= 5 for t in texts) / len(texts)
+                lines.append((f"本人有效文字 {len(texts)} 条，单条长度中位数 {typical:g} 个字符，{short:.1f}% 不超过 5 个字符。统计按消息计算，不能当成字数上限。"
+                              if zh else f"Median length across {len(texts)} modeled-speaker messages is {typical:g} characters. {short:.1f}% contain at most five characters. This is descriptive, not a cap.") + "\n")
+        if observations:
+            lines += ["- " + s for s in observations[:count]]
+        elif key == "profile":
+            lines.append("个人特征缺少依据，保留已知经历与关系。" if zh else "Personal traits are unknown. Use only supported history and interaction.")
+        elif key == "behavior":
+            lines.append("其他场合缺少依据。只参考已经知道的个人经历和这段关系里的表现。" if zh else "Other settings are unknown. Use supported life events and this relationship.")
+        else:
+            lines.append("暂无可靠材料，不作推断。" if zh else "No reliable evidence. Leave unknown.")
+    return "\n".join(lines)
+
+
+def key_pairs(db, keys, zh):
+    pairs = []
+    for key in keys:
+        a = db[key]
+        q = db[a["reply_to"]]
+        left, right = ("对方", "本人") if zh else ("Contact", "Self")
+        pairs += ["", f"> {left} ({q['id']}) {plain(q['text'])}", ">", f"> {right} ({key}) {plain(a['text'])}"]
+    return pairs
+
+
+def render(db, data, lang, demos):
     zh = lang == "zh"
     pages = {"en": EN_PAGES, "zh": ZH_PAGES}[lang]
     lines = {name: [f"# {title}", ""] for name, (_, title) in pages.items()}
@@ -183,6 +313,9 @@ def render(db, data, lang):
     if not zh:
         review = ["# Private review", "", "Find M IDs in batches/ and locate originals with sources.json.",
                   "Check accuracy, third-party information, dates and permission. The checks cover structure and attribution only.", ""]
+    lines["style"] = ["## 语言与节奏" if zh else "## Voice and pacing", ""]
+    lines["avoid"] = ["## 容易模仿错的地方" if zh else "## Common mistakes", ""]
+    lines["response"] = ["## 典型场景与回应逻辑" if zh else "## Response patterns", ""]
     unique = set()
     for item in data["claims"]:
         section, text = item["section"], plain(item["text"])
@@ -196,22 +329,38 @@ def render(db, data, lang):
     for name, (path, _) in pages.items():
         files[path] = "\n".join(lines[name] if len(lines[name]) > 2 else
                                 lines[name] + ["暂无可靠记录，不作推断。" if zh else "Unknown. No supported observations."])
+    for section in ("profile", "behavior", "experiences", "memory"):
+        if len(lines[section]) <= 2:
+            review.append(f"- {pages[section][1]}缺少可靠材料，保持未知。" if zh else
+                          f"- {pages[section][1]} lacks evidence. Keep unknown.")
+    if len(lines["behavior"]) <= 2:
+        review.append("- 可选补充一件他在另一个场合亲自做过的事，或一段他自己的回忆。无需提供其他人的聊天。" if zh else
+                      "- Optionally ask for one action in another setting or a personal recollection. No other chats are needed.")
+    for k in ("style", "response", "avoid"):
+        if len(lines[k]) > 2:
+            files["relationship/profile.md"] += "\n\n" + "\n".join(lines[k])
+        else:
+            review.append(f"- 待补充 {lines[k][0][3:]}，请提供一组问答或说明。" if zh else
+                          f"- Ask for examples or notes about {lines[k][0][3:]}.")
     samples = ["# 这段关系的对话样本", "", "仅学习本人的表达。对方的发言只提供语境。"]
     if not zh:
         samples = ["# Dialogue samples", "", "Learn the voice of Self. The contact supplies context only."]
-    keys = list(dict.fromkeys(data["examples"]))
-    for key in keys[:6]:
-        answer = db[key]
-        q = db[answer["reply_to"]]
-        if not zh:
-            samples += ["", f"> Contact ({q['id']}) {plain(q['text'])}", ">", f"> Self ({key}) {plain(answer['text'])}"]
-            continue
-        samples += ["", f"> 对方（{q['id']}） {plain(q['text'])}",
-                    ">", f"> 本人（{key}） {plain(answer['text'])}"]
-    if not keys:
+    keys = distinct_examples(db, data["examples"])
+    selected = keys[:HISTORY_LIMIT]
+    if demos:
+        samples += ["", "## 用户示范（不计入历史）" if zh else "## User examples (not historical)", "", user_pairs(demos, zh)]
+    if selected:
+        title = f"## 历史原话 · {len(selected)} 组" if zh else f"## Historical exchanges · {len(selected)}"
+        warning = ("这些片段来自不同时间。只参考当时如何接话，不能据此回答今天的行程、关系或心情。" if zh else
+                   "These are past exchanges from different times. Learn the response pattern only. They do not establish today's events, relationship or mood.")
+        samples += ["", title, "", warning, *historical_examples(db, selected, data.get("example_topics", {}), zh)]
+    if not selected and not demos:
         samples.append("\n没有选定样本。" if zh else "\nNo samples selected.")
-    if len(keys) > 6:
-        review.append(f"\n样本候选 {len(keys)} 条，日常提示只保留前六条。" if zh else f"\nUsing the first six of {len(keys)} sample pairs.")
+    review.append(f"- 核对了 {len(selected)} 组历史问答的编号与发言方向，另有 {len(demos)} 组用户示范。" if zh else
+                  f"- Checked speaker IDs for {len(selected)} historical pairs. Kept {len(demos)} user examples separate.")
+    if len(selected) < HISTORY_LIMIT:
+        review.append("- 不足 30 组时保留实际数量。可补充不同情境的双边示范，勿虚构历史。" if zh else
+                      "- Under 30 pairs. Invite varied examples if useful. Never invent historical exchanges.")
     review += ["", "## Before use", "",
                "- [ ] Check speaker labels, forms of address and preferences.",
                "- [ ] Check sources, revised plans and unsupported inferences.",
@@ -232,8 +381,19 @@ def build(args):
     data = validate(load(args.analysis), db)
     if not any(c["section"] != "review" for c in data["claims"]) and not data["examples"]:
         raise ValueError("Nothing usable. Check extraction results.")
-    lang = load(args.work / "summary.json").get("lang", "zh")
-    files, review = render(db, data, lang)
+    meta = load(args.work / "summary.json")
+    lang = meta.get("lang", "zh")
+    names = args.aliases or meta.get("names") or (["本人", "对方"] if lang == "zh" else ["Self", "Contact"])
+    if any(not re.fullmatch(r"[\w .·-]{1,40}", name) or re.search(r"\d{5,}", name) for name in names):
+        names = ["本人", "对方"] if lang == "zh" else ["Self", "Contact"]
+    demos = read_dialogue(args.dialogue, *names)
+    files, review = render(db, data, lang, demos)
+    body = brief(db, data, lang, names, demos)
+    gaps = runtime.check_entry(body, lang)
+    if gaps:
+        notice = ("草稿待补充 · " if lang == "zh" else "Draft · ") + ", ".join(gaps)
+        print(notice)
+        review += "\n\n" + notice
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
         draft = Path(tmp) / "draft"
@@ -244,7 +404,7 @@ def build(args):
         (draft / "media").mkdir()
         shutil.copyfile(SKILL / "assets" / ("media.zh.md" if lang == "zh" else "media.md"), draft / "media" / "INDEX.md")
         shutil.copyfile(SKILL / "assets" / "runtime.py", draft / "runtime.py")
-        runtime.set_mode(draft, args.simulation, lang)
+        runtime.set_mode(draft, args.simulation, lang, body)
         runtime.snapshot(draft, True)
         fresh(args.out)
         review_path = args.work / ("review-" + args.out.name + ".md")
@@ -263,6 +423,8 @@ def build(args):
 
 
 def simulation_option(parser):
+    parser.add_argument("--dialogue", type=Path, help="Private labeled question/answer examples written by the user")
+    parser.add_argument("--aliases", nargs=2, metavar=("SELF", "CONTACT"), help="Approved display names")
     parser.add_argument("--simulation", choices=("off", "on"), default="off",
                         help="Allow imagined daily life only for the current chat (default: off)")
 

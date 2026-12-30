@@ -75,9 +75,9 @@ flowchart TD
 
 换 Agent 时，把复核过的 `profile/` 文件夹整个带走。制作时用的原始记录、索引和待核实的推测都留在 `private/`，不交给扮演角色的 Agent。
 
-Agent 先读 `AGENTS.md`，确认生活推演的设置和读取顺序。接着读人物简介、关系简介、对话样本和共同记忆。这样看见聊天里最初约的三点，也能读到后来改成了四点。
+普通交流只需从 `AGENTS.md` 开始。入口包含说话方式、当下关系、关键记忆和 2 至 4 组简短问答。详细问答在 `relationship/examples.md`，最多保留 30 组经核对的历史原话，另列用户示范。需要核实约定时查 `relationship/memory/shared.md`，以免把旧安排当作最新安排。
 
-聊到其他场合或个人经历时，Agent 再查 `persona/behavior.md` 和 `persona/experiences.md`。资料存进档案之后，Agent 仍然需要实际打开相应的文件才能用到它。
+聊到其他场合或个人经历时，Agent 再查 `persona/behavior.md` 和 `persona/memory/life.md`。资料存进档案之后，Agent 仍然需要实际打开相应的文件才能用到它。
 
 ## 6. 怎样检验分身保留了人的变化？
 

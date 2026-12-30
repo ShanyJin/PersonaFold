@@ -75,9 +75,9 @@ With simulation on, session history supplies continuity. The runtime schedules n
 
 Move the entire reviewed `profile/` folder when switching agents. Keep source records, indexes and uncertain interpretations in the separate `private/` workspace.
 
-The agent starts with `AGENTS.md` for the current simulation setting and reading order. It reads the person and relationship profiles, dialogue samples and shared memory together. That way the original suggestion to meet at three comes with the later correction to four.
+Start ordinary dialogue from `AGENTS.md`. It contains the current mode, voice, relationship, key memories and two to four short exchanges. Consult `relationship/examples.md` for up to 30 verified exchanges plus separately labeled user examples. Use `relationship/memory/shared.md` to check changes to plans.
 
-For questions about other settings or personal history, the agent consults `persona/behavior.md` and `persona/experiences.md` as needed. The agent has to open those files to use the evidence in them.
+For questions about other settings or personal history, the agent consults `persona/behavior.md` and `persona/memory/life.md` as needed. The agent has to open those files to use the evidence in them.
 
 ## 6. Test whether the profile leaves room for variation
 

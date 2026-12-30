@@ -1,4 +1,4 @@
 interface:
   display_name: "PersonaFold"
   short_description: "Create an agent profile or change life simulation"
-  default_prompt: "Use $personafold to build a private agent folder from my authorized chat and ask whether to enable life simulation."
+  default_prompt: "Use $personafold to build a private agent folder from my authorized chat and invite me to write both sides of sample conversations."

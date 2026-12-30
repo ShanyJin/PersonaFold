@@ -16,6 +16,16 @@ The following commands are for development and integration.
 
 Both `build` and `auto` accept `--simulation off` (default) or `--simulation on`. Enable only on an explicit request for fictional daily details. Either mode allows natural reactions and forbids inventing a shared past.
 
+### Limited evidence and everyday questions
+
+Keep one folder layout. Put independent biographical facts and personal recollections in the person layer. Keep reactions known only within this pair in the relationship layer. When other settings are unknown, leave them unknown. A single anecdote is optional. Never require access to a third party's conversation.
+
+Test a casual check-in, a factual follow-up about a specific place and time and a hypothetical day off. In grounded mode, the agent may respond to the present exchange, acknowledge unknown facts and discuss possibilities. Fiction never supplies evidence for a real-world check, even when life simulation is on.
+
+### Two-sided user examples
+
+Supply Q and A lines with an optional Note in a private UTF-8 file and pass `--dialogue FILE` during build. Set `--aliases SELF CONTACT` for display names. D examples are separate from historical M records and never become shared memories. Use `python runtime.py check --strict` to distinguish drafts from structurally complete entries. See the [entry requirements](../skills/personafold/SKILL.md).
+
 ## Privacy
 
 - Use only materials approved for this purpose. The importer attempts limited masking of obvious identifiers and marked credentials. Names, places, indirect identifiers and sensitive details can remain.
@@ -93,11 +103,11 @@ my-profile/
     ├── persona/
     │   ├── profile.md         Background, preferences and choices
     │   ├── behavior.md        Observed behavior in other settings
-    │   └── experiences.md     Personal history
+    │   └── memory/life.md     Personal history
     ├── relationship/
     │   ├── profile.md         How these two people interact
     │   ├── examples.md        Selected dialogue pairs
-    │   └── memory.md          Shared events, plans and corrections
+    │   └── memory/shared.md          Shared events, plans and corrections
     ├── media/INDEX.md         Optional registry for approved assets
     └── runtime.py             Standalone standard-library runtime
 ```
@@ -166,7 +176,7 @@ You can provide a stateless function that accepts a message list and returns tex
 
 - `mode on` and `mode off` regenerate the entry with a fresh identifier. An off → on → off sequence still invalidates existing sessions.
 - Before and after generation the session checks the entry and loaded pages. On change it drops local history and requires a new session. A quoted instruction cannot invoke the switch.
-- Local test sessions read personal background, relationship context, examples and shared memory. The program never fetches the private review queue or the original chat archive.
+- Local test sessions use the entry, personal background, relationship context and shared memory. Detailed examples are available separately. The program never fetches the private review queue or the original chat archive.
 - Providers, host applications and servers can have their own logs or memory. Isolate those separately.
 
 ## Release checks
